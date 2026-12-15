@@ -21,18 +21,34 @@ fi
 (
   cd hdk
   export CARGO_TARGET_DIR="$PWD/target"
-  cargo build --locked --release --bins
-  cargo test --locked --all-features
+  cargo fmt --all --check
+  cargo build --locked --release --bins --examples
+  for features in --all-features --no-default-features; do
+    cargo clippy --locked --all-targets "$features" -- -D warnings
+    cargo test --locked "$features"
+  done
+  RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked --all-features
 )
-for project in hdk-bdk examples/ddk; do
+for project in hdk-bdk examples/ddk dhc-peer; do
   (cd "$project" && CARGO_TARGET_DIR="$PWD/target" cargo test --locked)
 done
-for project in hdk-js hdk-verify hdk-desk; do
+for project in hdk-js dhc-verify hdk-desk; do
   (cd "$project" && pnpm install "${install_flags[@]}")
 done
 (cd hdk-wasm && npm run build)
 (cd hdk-js && npm run typecheck && npm test)
 (cd hdk-wasm && npm test)
-for project in hdk-verify hdk-desk; do
+for project in dhc-verify hdk-desk; do
   (cd "$project" && npm run build && npm test)
 done
+
+# Two consecutive builds must emit identical files for the same toolchain.
+(
+  cd dhc-verify
+  before=$(cat dist/SHA256SUMS)
+  npm run build
+  test "$before" = "$(cat dist/SHA256SUMS)"
+  (cd dist && sha256sum -c SHA256SUMS)
+  python3 -B tools/package.py
+  python3 -B chain/test_core_offline.py
+)

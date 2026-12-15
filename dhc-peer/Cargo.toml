@@ -1,0 +1,24 @@
+[package]
+name = "dhc-peer"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = "1"
+hdk = { package = "discreet-hash-contracts", path = "../hdk", default-features = false }
+rusqlite = { version = "0.41", features = ["bundled"] }
+rustix = { version = "1", features = ["event", "net", "process"] }
+serde_json = "1"
+tempfile = "3"
+
+[dev-dependencies]
+getrandom = { version = "0.3", features = ["std"] }
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[[example]]
+name = "exchange"
+test = true
+harness = false

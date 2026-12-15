@@ -37,7 +37,7 @@ fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
     T::deserialize(d).map(Some)
 }
 
-/// Exact participant key pair shape expected by `hdk-verify` inside `parties`.
+/// Exact participant key pair shape expected by `dhc-verify` inside `parties`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExpectedPartyKeys {
@@ -57,7 +57,7 @@ impl ExpectedPartyKeys {
     }
 }
 
-/// Exact `parties` object shape expected by `hdk-verify`.
+/// Exact `parties` object shape expected by `dhc-verify`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExpectedParties {
@@ -103,7 +103,7 @@ pub struct ExpectedFundingInput {
     pub script: Option<String>,
 }
 
-/// Exact `funding` object shape expected by `hdk-verify`.
+/// Exact `funding` object shape expected by `dhc-verify`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExpectedFunding {
@@ -164,7 +164,7 @@ impl ExpectedFunding {
     }
 }
 
-/// Exact exit kind string expected by `hdk-verify` inside `exits[*].kind`.
+/// Exact exit kind string expected by `dhc-verify` inside `exits[*].kind`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ExpectedExitKind {
@@ -174,7 +174,7 @@ pub enum ExpectedExitKind {
     Timeout,
 }
 
-/// Exact exit entry shape expected by `hdk-verify` inside `exits`.
+/// Exact exit entry shape expected by `dhc-verify` inside `exits`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExpectedExit {
@@ -193,7 +193,7 @@ pub struct ExpectedExit {
 /// Complete local reference for the contract, independent of any received messages.
 ///
 /// Serializes strictly to the exact fields accepted by
-/// `hdk-verify/verify.js`: `oracleKeys`, `threshold`, `eventId`, `lockedSats`,
+/// `dhc-verify/verify.js`: `oracleKeys`, `threshold`, `eventId`, `lockedSats`,
 /// `exitFeeSats`, optional `offerId`, `profile`, `bits`, optional `parties`,
 /// `funding`, and `exits`. Unknown keys are never emitted and are rejected on
 /// deserialization.
@@ -349,7 +349,7 @@ pub struct ReviewOptions {
     pub require_backups: bool,
 }
 
-/// Stage inferred from the supplied HDK wire frames, matching `hdk-verify`.
+/// Stage inferred from the supplied HDK wire frames, matching `dhc-verify`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ReviewStage {
     #[serde(rename = "Offer")]
@@ -366,7 +366,7 @@ pub enum ReviewStage {
     Archive,
 }
 
-/// Verification verdict matching `hdk-verify` (`match`, `incomplete`, `mismatch`).
+/// Verification verdict matching `dhc-verify` (`match`, `incomplete`, `mismatch`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ReviewVerdict {
@@ -379,7 +379,7 @@ pub enum ReviewVerdict {
 }
 
 impl ReviewVerdict {
-    /// Exit code matching `hdk-verify.mjs`: `0` for `match`, `2` for
+    /// Exit code matching `dhc-verify.mjs`: `0` for `match`, `2` for
     /// `incomplete`, `1` for `mismatch`.
     pub const fn exit_code(self) -> i32 {
         match self {
@@ -420,7 +420,7 @@ pub struct ExchangeStatus {
 }
 
 /// Structured in-process review report matching the JSON report printed by
-/// `hdk-verify/verify.js` and `hdk-verify/dist/hdk-verify.mjs`.
+/// `dhc-verify/verify.js` and `dhc-verify/dist/dhc-verify.mjs`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewReport {
@@ -477,14 +477,14 @@ impl VerifyPolicy {
     }
 
     /// Serialize this policy as pretty-printed strict JSON accepted directly by
-    /// `hdk-verify --policy <file>`.
+    /// `dhc-verify --policy <file>`.
     pub fn to_json_pretty(&self) -> Result<String> {
         self.validate()?;
         Ok(serde_json::to_string_pretty(self)?)
     }
 
     /// Serialize this policy as compact strict JSON accepted directly by
-    /// `hdk-verify --policy <file>`.
+    /// `dhc-verify --policy <file>`.
     pub fn to_json_compact(&self) -> Result<String> {
         self.validate()?;
         Ok(serde_json::to_string(self)?)
@@ -757,7 +757,7 @@ impl Expectations {
         Ok(local)
     }
 
-    /// Validate that every field obeys `hdk-verify`'s strict schema, formatting,
+    /// Validate that every field obeys `dhc-verify`'s strict schema, formatting,
     /// key distinctness, and integer-string satoshi rules.
     pub fn validate(&self) -> Result<()> {
         let mut all_keys = BTreeSet::new();

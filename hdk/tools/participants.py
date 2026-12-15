@@ -102,7 +102,7 @@ class Lab:
         self.profile = profile
         self.rules = ["--hashcover"] if profile == "hash-cover" else []
         self.service = root / "oracle"
-        self.identity = wire.load(invoke(self.oracle, "init", self.service))
+        self.identity = self.start_oracle()
         self.wallet = root / "wallet"
         self.script = invoke(
             self.peer, "wallet-init", self.wallet, *self.rules
@@ -148,6 +148,16 @@ class Lab:
         check(child.returncode == 0, "signer process failed: " + error.decode())
         return reply
 
+    def start_oracle(self):
+        return wire.load(invoke(self.oracle, "init", self.service))
+
+    def announce(self, event):
+        return wire.load(
+            invoke(
+                self.oracle, "announce", self.service, event, "--labels", self.labels
+            )
+        )
+
     def prepare(
         self,
         name,
@@ -165,11 +175,7 @@ class Lab:
         root = self.root / name
         root.mkdir()
         event = os.urandom(32).hex()
-        announcement = wire.load(
-            invoke(
-                self.oracle, "announce", self.service, event, "--labels", self.labels
-            )
-        )
+        announcement = self.announce(event)
         new_lender = invoke(
             self.peer, "wallet-init", root / "destination", *self.rules
         ).decode()

@@ -1,0 +1,16 @@
+[package]
+name = "hdk-shrincs-wallet"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = "1"
+bdk_wallet = { git = "https://github.com/shrincsnet/bdk-dev", rev = "6c7e049a3416cc3ff1b635511419d62daefa0aec" }
+hdk = { package = "discreet-hash-contracts", path = "../../hdk", default-features = false }
+hex = "0.4"
+getrandom = { version = "0.3", features = ["std"] }
+tempfile = "3"
+
+[patch.crates-io]
+miniscript = { git = "https://github.com/shrincsnet/rust-miniscript-dev", rev = "5365f5e14b8cd98ed564e226441faf93ed03565c" }

@@ -1,0 +1,16 @@
+--- a/src/contract/context.rs
++++ b/src/contract/context.rs
+@@ -32,6 +32,13 @@
+ pub(super) fn bind_script(id: Digest, bytes: Vec<u8>) -> ScriptBuf {
++    let tag = crate::lab::tag(id, &bytes);
++    let mut script = v1_script(id, bytes).into_bytes();
++    assert_eq!(&script[1..33], &id);
++    script[1..33].copy_from_slice(&tag);
++    ScriptBuf::from_bytes(script)
++}
++fn v1_script(id: Digest, bytes: Vec<u8>) -> ScriptBuf {
+     let mut script = Vec::with_capacity(34 + bytes.len());
+     script.push(32);
+     script.extend(id);
+     script.push(0x75); // DROP
+     script.extend(bytes);

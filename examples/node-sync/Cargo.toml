@@ -1,0 +1,23 @@
+[package]
+name = "hdk-node-sync"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Direct local regtest RPC sync example for a BDK descriptor wallet and hdk-bdk"
+
+[dependencies]
+anyhow = "1"
+bdk_chain = { version = "=0.23.4", default-features = false, features = ["std"] }
+bdk_wallet = "=3.2.1"
+bitcoincore-rpc = "=0.19.0"
+hdk = { package = "discreet-hash-contracts", path = "../../hdk", default-features = false }
+hdk-bdk = { path = "../../hdk-bdk" }
+rusqlite = { version = "=0.41.1", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.dev.package.shrincs]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3

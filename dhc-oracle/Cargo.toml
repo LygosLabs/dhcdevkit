@@ -1,0 +1,28 @@
+[package]
+name = "dhc-oracle"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = "1"
+axum = "0.8"
+getrandom = { version = "0.3", features = ["std"] }
+hdk = { package = "discreet-hash-contracts", path = "../hdk", default-features = false }
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres"] }
+subtle = "2"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+
+[dev-dependencies]
+bitcoin = "=0.32.102"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json"] }
+
+[profile.dev.package.shrincs]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3
