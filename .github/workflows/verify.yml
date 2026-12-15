@@ -54,6 +54,8 @@ jobs:
           path: |
             dhc-verify/dist/dhc-verify.html
             dhc-verify/dist/dhc-verify.mjs
+            dhc-verify/dist/LICENSE
+            dhc-verify/dist/THIRD_PARTY_NOTICES.txt
             dhc-verify/dist/SHA256SUMS
       - name: Build the pinned experimental node
         if: github.event_name != 'pull_request'

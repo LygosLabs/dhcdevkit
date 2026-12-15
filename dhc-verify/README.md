@@ -4,7 +4,7 @@ A borrower or lender can inspect a proposed agreement and verify its signed exit
 
 ## Try the standalone verifier
 
-After the [source build](../README.md#build-and-check-the-clients), run `(cd dist && sha256sum -c SHA256SUMS)`. The build generates a manifest for the two standalone files. The full check also creates `dist/dhc-verify.zip` with fixed timestamps and tests the extracted CLI in a clean directory. Run `python3 -B tools/package.py` to recreate the ZIP after a local build. CI builds the bundle twice and checks equality with the same WebAssembly input and toolchain. To check a downloaded artifact, run the same command inside its extracted directory and confirm its origin separately.
+After the [source build](../README.md#build-and-check-the-clients), run `(cd dist && sha256sum -c SHA256SUMS)`. The build generates a manifest for the two standalone files, the license and third-party notices. The full check also creates `dist/dhc-verify.zip` with fixed timestamps and tests the extracted CLI in a clean directory. Run `python3 -B tools/package.py` to recreate the ZIP after a local build. CI builds the bundle twice and checks equality with the same WebAssembly input and toolchain. To check a downloaded artifact, run the same command inside its extracted directory and confirm its origin separately.
 
 Open `dist/dhc-verify.html` in a browser that enables WebAssembly and Web Crypto for local files. The file contains its own verifier and sample transactions. No server is needed.
 

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs";
 import { build } from "esbuild";
 import assert from "node:assert/strict";
 
@@ -42,7 +42,9 @@ const html = read("index.html")
 mkdirSync("dist", { recursive: true });
 writeFileSync("dist/dhc-verify.html", html);
 writeFileSync("dist/dhc-verify.mjs", await buildFile("cli.js", true));
-const sums = ["dhc-verify.html", "dhc-verify.mjs"].map((name) => {
+const notices = ["LICENSE", "THIRD_PARTY_NOTICES.txt"];
+for (const name of notices) copyFileSync("../hdk-wasm/dist/" + name, "dist/" + name);
+const sums = ["dhc-verify.html", "dhc-verify.mjs", ...notices].map((name) => {
   const digest = createHash("sha256")
     .update(readFileSync("dist/" + name))
     .digest("hex");

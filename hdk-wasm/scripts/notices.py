@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import tomllib
 from collections import defaultdict
 from pathlib import Path
 
@@ -34,11 +35,21 @@ def main():
             raise ValueError(f"Review the license text for {name} before embedding")
         groups[license_id, clean].append(name)
 
+    # The generated bindings and the runtime ship the same MIT text.
+    generator = tomllib.loads((ROOT / "tools/bindgen/Cargo.toml").read_text())[
+        "dependencies"
+    ]["wasm-bindgen-cli-support"]
+    # Preserve the Rust toolchain credits independently of the project copyright.
     mit = (ROOT.parent / "LICENSE").read_text()
+    credits = """Copyright (c) The Rust Project Developers
+dlmalloc: Copyright (c) 2014 Alex Crichton
+hashbrown: Copyright (c) 2016 Amanieu d'Antras"""
     notice(
-        "Rust standard library",
+        "Rust standard library including compiler_builtins, dlmalloc and hashbrown",
         "MIT",
-        mit.replace("2026 DHC Dev Kit contributors", "The Rust Project Developers"),
+        mit.replace(
+            next(s for s in mit.splitlines() if s.startswith("Copyright ")), credits
+        ),
     )
     cc0 = next(
         Path(p["manifest_path"]).parent / "LICENSE"
@@ -66,11 +77,22 @@ def main():
             "(MIT OR Apache-2.0) AND Unicode-3.0",
         ):
             path = src / "LICENSE-MIT"
-            notice(
-                name, "MIT", (path if path.exists() else src / "LICENSE").read_text()
-            )
+            text = (path if path.exists() else src / "LICENSE").read_text()
+            notice(name, "MIT", text)
+            if pkg["name"] == "wasm-bindgen":
+                if generator != "=" + pkg["version"]:
+                    raise ValueError(
+                        "Review the wasm-bindgen generator version and license"
+                    )
+                notice("wasm-bindgen-cli-support " + pkg["version"], "MIT", text)
             if "Unicode-3.0" in license_id:
-                notice(name, "Unicode-3.0", (src / "LICENSE-UNICODE").read_text())
+                unicode_text = (src / "LICENSE-UNICODE").read_text()
+                notice(name, "Unicode-3.0", unicode_text)
+                notice(
+                    "Rust core Unicode tables",
+                    "Unicode-3.0",
+                    unicode_text.replace("1991-2023", "1991-2024"),
+                )
         else:
             raise ValueError(f"Review {name} ({license_id}) before redistribution")
         if pkg["name"] == "secp256k1-sys":

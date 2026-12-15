@@ -97,11 +97,12 @@ mkdir -p "$dist_stage/wasm"
 
 echo "[4/4] Staging portable Node/browser ESM adapter into dist/..."
 cp "$ROOT"/js/*.js "$ROOT"/js/*.d.ts "$dist_stage/"
+cp "$ROOT/../LICENSE" "$ROOT/THIRD_PARTY_NOTICES.txt" "$dist_stage/"
 # Both standalone tools bundle core.js with esbuild's inline legal comments.
 # Keep the notices in each file even when it travels without the repository.
 {
   printf '/*!\n'
-  cat "$ROOT/../LICENSE" "$ROOT/THIRD_PARTY_NOTICES.txt"
+  cat "$dist_stage/LICENSE" "$dist_stage/THIRD_PARTY_NOTICES.txt"
   printf '*/\n'
   cat "$ROOT/js/core.js"
 } > "$dist_stage/core.js"

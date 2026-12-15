@@ -415,6 +415,6 @@ For a [DLC upgrade](../hdk/UPGRADE.md), verified offers, acceptances and archive
 
 ## Distribution notices
 
-The build embeds the [project license](../LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.txt) in `dist/core.js`. The standalone verifier and recovery desk keep them when bundling. Include both files if you distribute the WebAssembly binary separately.
+The build embeds the [project license](../LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.txt) in `dist/core.js`. The standalone verifier and recovery desk keep them when bundling. The package also carries both files in `dist/`. Include both files if you distribute the WebAssembly binary separately.
 
 After updating the locked WebAssembly dependencies, cache the new crates, then run `python3 scripts/notices.py > THIRD_PARTY_NOTICES.txt` from this directory and review the changes. The script reads Cargo's local package metadata and license files. The [MITNFA template](scripts/MITNFA.txt) for `hex_lit` comes from [SPDX](https://spdx.org/licenses/MITNFA.html).

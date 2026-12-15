@@ -10,7 +10,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 PROJECT = Path(__file__).resolve().parents[1]
 DIST = PROJECT / "dist"
-NAMES = ("dhc-verify.html", "dhc-verify.mjs", "SHA256SUMS")
+FILES = ("dhc-verify.html", "dhc-verify.mjs", "LICENSE", "THIRD_PARTY_NOTICES.txt")
 
 
 def main():
@@ -18,8 +18,8 @@ def main():
     with TemporaryDirectory(dir=DIST) as work, TemporaryDirectory() as clean:
         archive = Path(work) / destination.name
         with ZipFile(archive, "w") as package:
-            for name in NAMES:
-                # ZipInfo fixes the timestamp. Use only the three public artifacts.
+            for name in (*FILES, "SHA256SUMS"):
+                # ZipInfo fixes the timestamp. Only ship the files listed above.
                 info = ZipInfo(name)
                 info.create_system = 3
                 info.external_attr = 0o100644 << 16
@@ -31,7 +31,7 @@ def main():
         root = Path(clean)
         expected = "".join(
             f"{sha256((root / name).read_bytes()).hexdigest()}  {name}\n"
-            for name in NAMES[:2]
+            for name in FILES
         )
         if expected != (root / "SHA256SUMS").read_text():
             raise ValueError("standalone files do not match the build manifest")
