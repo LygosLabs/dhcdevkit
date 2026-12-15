@@ -3,6 +3,7 @@ name = "hdk-node-sync"
 version = "0.1.0"
 edition = "2024"
 publish = false
+license = "MIT"
 description = "Direct local regtest RPC sync example for a BDK descriptor wallet and hdk-bdk"
 
 [dependencies]

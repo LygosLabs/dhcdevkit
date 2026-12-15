@@ -121,7 +121,7 @@ node "$v" --policy "$c/reference.json" "$c/archive.hdk" \
 
 ## Scope and source build
 
-The verifier checks a contract against an independently prepared policy. It reads HDK v1 messages and HDKX v1 saved exchanges. Classical DLC messages, sealed experiments, recovery bundles and single-recipient claims have other formats. It cannot derive the correct commercial event from an agreement alone, establish who operates a key, predict publication or decide default, maturity and grace rules. No license has been selected.
+The verifier checks a contract against an independently prepared policy. It reads HDK v1 messages and HDKX v1 saved exchanges. Classical DLC messages, sealed experiments, recovery bundles and single-recipient claims have other formats. It cannot derive the correct commercial event from an agreement alone, establish who operates a key, predict publication or decide default, maturity and grace rules. The project uses the [MIT License](../LICENSE).
 
 The source workspace uses adjacent `hdk-js/dist` and `hdk-wasm/dist`, cached build dependencies and the 11 synthetic cases in `test/fixtures`. The standalone files each embed the Rust WebAssembly verifier. Tests run the bundled HTML in a DOM with Web Crypto and no network APIs. The native file picker is outside that test.
 

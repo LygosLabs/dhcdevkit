@@ -1,8 +1,18 @@
 # DHC Dev Kit
 
-DHC Dev Kit lets two parties agree on Bitcoin payouts before they fund a **Discreet Hash Contract (DHC)**. They exchange **Offer → Accept → Sign**, verify the signed exits and acknowledge their backups. Once the chosen oracle reveals a matching opening, anyone with the corresponding signed exit can assemble the settlement. The parties can also cooperate to update or close the contract.
+Two parties can agree on a set of Bitcoin payouts, fund one output, and settle later even if one party goes offline. DHC Dev Kit is an experimental implementation of **Discreet Hash Contracts (DHCs)** using SHRINCS signatures and hash-based oracle commitments.
 
-**Experimental SHRINCSnet regtest only.** Use synthetic keys and test coins. The examples discard keys. The scripts depend on experimental consensus rules. No license has been selected.
+**SHRINCSnet regtest only.** Use disposable keys and test coins. The examples discard keys and depend on experimental consensus rules. Never send real funds to these scripts.
+
+[Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Report a security concern](SECURITY.md) · [MIT License](LICENSE)
+
+## How it works
+
+1. An oracle signs a list of outcomes and a hash for each one. Both parties independently check the oracle key, event, payouts and time limits.
+2. The parties exchange **Offer → Accept → Sign**, verify every pre-signed exit and acknowledge their backups before signing the funding transaction.
+3. The oracle publishes the secret matching one hash. Anyone with that opening and the corresponding signed exit can assemble the settlement once eligible. The parties can also agree to update or close the contract together.
+
+A unilateral oracle spend reveals the opening. Someone with the public announcement can link it to an outcome. See the [privacy experiments](research/privacy/README.md) for what observers can infer and which changes are still under study.
 
 ## Run an exchange
 
@@ -17,6 +27,8 @@ To see the same synthetic agreement run through DDK and HDK with a shared wallet
 ```sh
 cargo run --locked --manifest-path examples/ddk/Cargo.toml --example parallel_loan
 ```
+
+Already have a funded DLC in a test environment? Try the [cooperative upgrade](hdk/UPGRADE.md). The two original funding keys authorize one transaction. Both parties approve the new oracle, and the adapter checks that every payout and Unix locktime carries over.
 
 ## Find your entry point
 
@@ -64,4 +76,10 @@ Run these from the repository root after the client build. Each command uses dis
 
 The [verification workflow](.github/workflows/verify.yml) runs the client, service and privacy checks on pull requests and pushes to main. On main and manual runs it also builds a pinned node and runs the isolated regtests. Its `dhc-verify-<commit>` artifact contains the self-contained HTML and CLI plus SHA-256 checksums. Use a trusted build of the expected revision. A checksum from the same download detects corruption but cannot authenticate the source.
 
+The [historical replay fixture](hdk/fixtures/mined-transactions.json) records eight public transactions from a separate SHRINCSnet custom signet. The loan labels are simulated. Replaying those records works offline.
+
 The oracle example assumes one trusted database and unencrypted test keys. The peer example authenticates processes on one Linux host. The forked BDK signer and the upstream BDK sync example are separate experiments. None of these tools enables the experimental spending rules on Bitcoin mainnet.
+
+## License
+
+DHC Dev Kit is available under the [MIT License](LICENSE). Dependencies retain their own licenses. The offline tools include the [WebAssembly dependency notices](hdk-wasm/THIRD_PARTY_NOTICES.txt). Keep these notices with any copies of the standalone builds, including earlier snapshots.

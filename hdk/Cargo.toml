@@ -3,6 +3,7 @@ name = "discreet-hash-contracts"
 version = "0.2.0-alpha.3"
 edition = "2024"
 publish = false
+license = "MIT"
 description = "Experimental Discreet Hash Contracts with pre-signed Bitcoin exits and hash-based oracles on SHRINCSnet regtest"
 readme = "README.md"
 keywords = ["bitcoin", "shrincs", "contracts", "oracle"]

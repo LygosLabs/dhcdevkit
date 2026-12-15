@@ -11,7 +11,7 @@ Browser-compatible, zero-runtime-dependency TypeScript ESM codec and structural 
 - Canonical UTF-8 byte ordering for label maps (matching Rust `BTreeMap` and Python `sorted`, avoiding JavaScript UTF-16 surrogate and integer-key property ordering pitfalls).
 - Structural and economic contract review helpers plus explicit Web Crypto SHA-256 opening and prefix checks for enumerated, quorum, and numeric outcomes.
 
-> **Status & License**: This package is marked `"private": true` and currently has **no license selected** (license undecided). It targets experimental SHRINCSnet regtest research and synthetic fixtures only; do not use with Bitcoin mainnet keys or real funds.
+> **Experimental regtest only.** Use synthetic fixtures and disposable keys. The [MIT License](../LICENSE) covers this project. Registry publication is disabled.
 
 ## Security & Verification Boundary
 
@@ -39,7 +39,7 @@ Rust's `hdk::contract::PartyKeys` corresponds to the existing TypeScript `Party`
 
 | Kind | Code | Ordered JSON fields | Pinned ID on decode |
 | --- | ---: | --- | --- |
-| `offer` | `1` | `terms`, `borrower`, `lender`, `announcement`, `policy?`, `funding?` | Optional (unsolicited proposal) or required |
+| `offer` | `1` | `terms`, `borrower`, `lender`, `announcement`, `policy?`, `funding?`, `timestamps?`, `dlc?` | Optional (unsolicited proposal) or required |
 | `accept` | `2` | `offer_id`, `lender` | Required |
 | `sign` | `3` | `offer_id`, `borrower` | Required |
 | `archive` | `4` | `offer`, `accept`, `sign` | Required |

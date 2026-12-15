@@ -4,7 +4,7 @@ Portable offline WebAssembly cryptographic verification and settlement assembly 
 
 `hdk-wasm` compiles the actual Rust HDK library (`discreet-hash-contracts`, `path = "../hdk"`, `default-features = false`) — together with `shrincs = 0.2.0` and `rust-bitcoin = 0.32.102` — to `wasm32-unknown-unknown` via `wasm-bindgen 0.2.127`, wrapped in a zero-runtime-dependency Node and browser ESM adapter with full TypeScript declarations.
 
-> **Status & License**: This package is marked `"private": true` (`publish = false` in Cargo) and currently has **no license selected** (license undecided). It targets experimental SHRINCSnet regtest research and synthetic fixtures only; never use with Bitcoin mainnet keys or real funds.
+> **Experimental regtest only.** Use synthetic fixtures and disposable keys. The [MIT License](../LICENSE) covers this project. Registry publication is disabled.
 
 ## Design Properties
 
@@ -412,3 +412,9 @@ node --test test/*.test.mjs
 For a [DLC upgrade](../hdk/UPGRADE.md), verified offers, acceptances and archives expose `dlc` (old contract ID and sorted funding keys), `outcomeTime` and `refundTime`. The existing `timeoutHeight` is null for Unix schedules. An identified refund has `kind: "timeout"` and either `timestamp` or `height`. Inspect the chain separately for maturity.
 
 `verifySignedFunding` checks both original funding signatures and returns `inputs[0].kind === "dlc"` and `verificationBoundary.verified.dlcFundingSignatures === true`. Supply previous DHC archives only for DHC splices. Use the [DDK adapter](../hdk-ddk/README.md) to verify the original DLC messages independently.
+
+## Distribution notices
+
+The build embeds the [project license](../LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.txt) in `dist/core.js`. The standalone verifier and recovery desk keep them when bundling. Include both files if you distribute the WebAssembly binary separately.
+
+After updating the locked WebAssembly dependencies, cache the new crates, then run `python3 scripts/notices.py > THIRD_PARTY_NOTICES.txt` from this directory and review the changes. The script reads Cargo's local package metadata and license files. The [MITNFA template](scripts/MITNFA.txt) for `hex_lit` comes from [SPDX](https://spdx.org/licenses/MITNFA.html).

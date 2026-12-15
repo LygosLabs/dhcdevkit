@@ -2,6 +2,7 @@
   "name": "hdk-wasm",
   "version": "0.2.0-alpha.3",
   "private": true,
+  "license": "MIT",
   "description": "Portable offline WebAssembly cryptographic verifier for HDK v1 frames (experimental SHRINCSnet regtest only)",
   "type": "module",
   "sideEffects": false,

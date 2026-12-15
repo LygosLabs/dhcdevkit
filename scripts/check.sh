@@ -35,11 +35,18 @@ done
 for project in hdk-js dhc-verify hdk-desk; do
   (cd "$project" && pnpm install "${install_flags[@]}")
 done
+python3 -B hdk-wasm/scripts/notices.py | cmp - hdk-wasm/THIRD_PARTY_NOTICES.txt
 (cd hdk-wasm && npm run build)
 (cd hdk-js && npm run typecheck && npm test)
 (cd hdk-wasm && npm test)
 for project in dhc-verify hdk-desk; do
   (cd "$project" && npm run build && npm test)
+done
+
+# The offline files can circulate individually.
+for bundle in dhc-verify/dist/dhc-verify.{html,mjs} hdk-desk/dist/recovery-desk.html; do
+  grep -Fq 'DHC Dev Kit contributors' "$bundle"
+  grep -Fq 'DHC Dev Kit WebAssembly notices' "$bundle"
 done
 
 # Two consecutive builds must emit identical files for the same toolchain.

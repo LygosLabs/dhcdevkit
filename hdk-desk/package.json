@@ -4,6 +4,7 @@
   "description": "Offline, single-file SHRINCSnet regtest settlement review",
   "type": "module",
   "private": true,
+  "license": "MIT",
   "engines": {"node": ">=22"},
   "packageManager": "pnpm@10.26.0",
   "scripts": {

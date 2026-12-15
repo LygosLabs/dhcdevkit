@@ -28,4 +28,4 @@ bash ../hdk/tools/regtest.sh --matrix --sample --workers=8 --portable="$PWD/prob
 
 Omit `--sample` for all 390 loans. The probe submits both formats to the bundled page when a named claim is available. The six timeouts use full backups only. The node runner checks settlement independently.
 
-Local research preview only. License undecided.
+Experimental regtest only. Distributed under the [MIT License](../LICENSE).

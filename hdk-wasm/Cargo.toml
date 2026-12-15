@@ -3,6 +3,7 @@ name = "hdk-wasm"
 version = "0.2.0-alpha.3"
 edition = "2024"
 publish = false
+license = "MIT"
 description = "Experimental offline WebAssembly cryptographic verifier for HDK v1 contracts (SHRINCSnet regtest only)"
 
 [lib]
