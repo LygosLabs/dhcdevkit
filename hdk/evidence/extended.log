@@ -1,0 +1,8 @@
+Completed loan 1/6, typed stateful, 260 renewals, repay, 259049 ms
+Completed loan 2/6, hash-cover stateful, 260 renewals, liquidate, 247194 ms
+Completed loan 3/6, typed mixed, 260 renewals, cancel, 595480 ms
+Completed loan 4/6, hash-cover mixed, 260 renewals, liquidate-01, 586972 ms
+Completed loan 5/6, typed stateless, 260 renewals, liquidate-02, 918552 ms
+Completed loan 6/6, hash-cover stateless, 260 renewals, liquidate-03, 881323 ms
+Verified 6 loan lifecycles with 1560 splices and 1572 distinct contract transactions.
+Tests successful

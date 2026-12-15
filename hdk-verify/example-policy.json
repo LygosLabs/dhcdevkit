@@ -1,0 +1,8 @@
+{
+  "oracleKeys": ["2c09d7786397a3c5abd0a645dc103535287953521d37b3424ba6fa3ee46d04d3eed5404c70f2d411d83b725465ac1f3b"],
+  "threshold": 1,
+  "eventId": "beb0c07f0f79f3954b72de1a7994bec0f85ea8ef865f154cd7dc8b755c9772be",
+  "lockedSats": "10000000",
+  "exitFeeSats": "10000",
+  "offerId": "0bbe84965d4dd13af1a65968e08e8cf503cf064404142b9fcdaf4cb44cd122e1"
+}

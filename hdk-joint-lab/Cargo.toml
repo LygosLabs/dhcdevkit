@@ -1,0 +1,12 @@
+[package]
+name = "hdk-joint-lab"
+version = "0.0.1"
+publish = false
+edition = "2024"
+
+[dependencies]
+hdk = { package = "discreet-hash-contracts", path = "../hdk", default-features = false, features = ["first-use"] }
+anyhow = "1"
+getrandom = "0.3"
+hex = "0.4"
+serde_json = "1"

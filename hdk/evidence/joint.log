@@ -1,0 +1,17 @@
+   Compiling discreet-hash-contracts v0.2.0-alpha.3
+   Compiling hdk-joint-lab v0.0.1
+    Finished `release` profile [optimized] target(s) in 7.89s
+2026-12-13T14:42:01.343617Z TestFramework (INFO): PRNG seed is: 5336447204054479483
+2026-12-13T14:42:01.394043Z TestFramework (INFO): Initializing test directory <disposable regtest>
+2026-12-13T14:42:14.681897Z TestFramework (INFO): typed renewal mined all choices on fresh loans, vB [298, 1605, 438, 1745, 1745, 3052, 3095]
+2026-12-13T14:42:28.519305Z TestFramework (INFO): typed add mined all choices on fresh loans, vB [298, 1605, 682, 1989, 1989, 3296, 3095]
+2026-12-13T14:42:42.529577Z TestFramework (INFO): typed add-long-wallet mined all choices on fresh loans, vB [298, 1605, 1989, 3296, 3296, 4603, 3095]
+2026-12-13T14:42:52.257526Z TestFramework (INFO): typed close mined all choices on fresh loans, vB [298, 1605, 481, 1788, 1788, 3095, 3095]
+2026-12-13T14:43:05.590797Z TestFramework (INFO): hash-cover renewal mined all choices on fresh loans, vB [297, 1605, 437, 1745, 1745, 3052, 3095]
+2026-12-13T14:43:19.509753Z TestFramework (INFO): hash-cover add mined all choices on fresh loans, vB [297, 1605, 681, 1988, 1988, 3295, 3095]
+2026-12-13T14:43:33.427200Z TestFramework (INFO): hash-cover add-long-wallet mined all choices on fresh loans, vB [297, 1605, 1988, 3295, 3295, 4603, 3095]
+2026-12-13T14:43:43.191062Z TestFramework (INFO): hash-cover close mined all choices on fresh loans, vB [297, 1605, 480, 1788, 1788, 3095, 3095]
+2026-12-13T14:43:43.191166Z TestFramework (INFO): 40 distinct locks, 40 joint spends and 24 repayments confirmed, 200 joint candidates verified.
+2026-12-13T14:43:43.241679Z TestFramework (INFO): Stopping nodes
+2026-12-13T14:43:43.392741Z TestFramework (INFO): Cleaning up <disposable regtest> on exit
+2026-12-13T14:43:43.392795Z TestFramework (INFO): Tests successful

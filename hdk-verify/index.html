@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <title>HDK Verify · Local contract review</title>
+    <!-- STYLE -->
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <strong><span class="mark" aria-hidden="true">#</span> HDK Verify</strong
+        ><span class="network">SHRINCSnet &nbsp; / &nbsp; REGTEST</span>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="intro">
+        <div>
+          <h1>Review a contract</h1>
+          <p>
+            Check signatures, oracle identity and every possible payout. All files stay on this device.
+          </p>
+        </div>
+        <div class="duo trials">
+          <button id="demo" type="button">Try a signed example</button>
+          <button id="walk" type="button">Follow the exchange</button>
+        </div>
+      </div>
+      <div class="workspace">
+        <form id="files" autocomplete="off">
+          <h2>Contract messages</h2>
+          <label for="docs">HDK v1 archive or offer</label>
+          <input type="file" id="docs" multiple />
+          <p class="hint">
+            Choose an archive or the available Offer, Accept and Sign files. You can include the
+            borrower and lender backup acknowledgments. Up to 4 MiB per file.
+          </p>
+          <details class="evidence">
+            <summary>Or inspect a saved exchange</summary>
+            <p class="hint">
+              Leave the message picker empty. Use the pins from your own current, trusted local record.
+              A courier must never supply both files.
+            </p>
+            <label for="exchange">Exchange transcript · HDKX v1</label>
+            <input type="file" id="exchange" />
+            <label for="pins">Trusted local pins · JSON</label>
+            <input type="file" id="pins" />
+          </details>
+          <label class="check"
+            ><input type="checkbox" id="requireBackups" /> Require both backup acknowledgments</label
+          >
+          <h2>Independent expectations</h2>
+          <p class="hint">
+            Use a trusted oracle directory and your own agreed loan records. Copying values from this
+            contract cannot establish trust.
+          </p>
+          <label for="policy">Expected terms file <small>Optional JSON</small></label>
+          <input type="file" id="policy" accept=".json,application/json" />
+          <div id="manual">
+            <div class="or">or enter values below</div>
+            <label for="keys">Trusted oracle public keys</label>
+            <textarea
+              id="keys"
+              rows="3"
+              spellcheck="false"
+              placeholder="One 96-character hex key per line, in agreed order"
+            ></textarea>
+            <label for="threshold">Required oracle votes</label>
+            <input id="threshold" inputmode="numeric" placeholder="1 for a single oracle" />
+            <label for="event">Expected oracle event ID</label>
+            <input id="event" spellcheck="false" placeholder="64 hex characters" />
+            <div class="duo">
+              <div>
+                <label for="locked">Collateral · sats</label
+                ><input id="locked" inputmode="numeric" placeholder="10000000" />
+              </div>
+              <div>
+                <label for="fee">Exit fee · sats</label
+                ><input id="fee" inputmode="numeric" placeholder="10000" />
+              </div>
+            </div>
+            <label for="pin">Previously approved offer ID</label>
+            <input id="pin" spellcheck="false" placeholder="64 hex characters" />
+            <p class="hint">
+              Leave unknown fields blank. A first review without a saved offer ID stays incomplete.
+            </p>
+          </div>
+          <label class="check"
+            ><input type="checkbox" id="requireTerms" /> Require all terms and both participants’
+            keys</label
+          >
+          <p class="hint">
+            With this option, a reference must also cover the profile, numeric width, keys, funding plan
+            and every payout.
+          </p>
+          <details class="evidence">
+            <summary>Check a payout address <small>Optional</small></summary>
+            <p class="hint">
+              Require an exact output in at least one pre-signed exit. Narrow it to an outcome and
+              amount to check your share. Change and cooperative closes are excluded.
+            </p>
+            <label for="address">Regtest address</label>
+            <input id="address" spellcheck="false" placeholder="bcrt1…" />
+            <label for="outcome">Exact outcome or binary prefix <small>Optional</small></label>
+            <input id="outcome" spellcheck="false" placeholder="repay" />
+            <label for="payoutSats">Exact amount · sats <small>Optional</small></label>
+            <input id="payoutSats" inputmode="numeric" placeholder="9990000" />
+          </details>
+          <details class="evidence">
+            <summary>Funding and settlement <small>Optional</small></summary>
+            <p class="hint">
+              Use signed transaction hex from your own records. Full verification checks every input
+              against the archived funding plan.
+            </p>
+            <label for="funding">Funding transaction · hex</label>
+            <input type="file" id="funding" />
+            <label class="check"><input type="checkbox" id="bodyOnly" /> Compare the body only</label>
+            <p class="hint">
+              Body comparison leaves input signatures unchecked. Compact offers only support this mode.
+            </p>
+            <h3>Check a receipt</h3>
+            <label for="receipt">Oracle receipt or timeout · JSON</label>
+            <input type="file" id="receipt" />
+            <label for="exit">Proposed settlement · hex</label>
+            <input type="file" id="exit" />
+            <h3>Or identify a spend</h3>
+            <p class="hint">
+              With the witness, you can identify an exit without a receipt. A cooperative close needs a
+              separate record of your agreed payments and fee.
+            </p>
+            <label for="spend">Observed spending transaction · hex</label>
+            <input type="file" id="spend" />
+            <label for="close">Agreed close proposal · JSON</label>
+            <input type="file" id="close" />
+          </details>
+          <details class="evidence">
+            <summary>Previous contract <small>For updates</small></summary>
+            <p class="hint">
+              Supply all three previous records when the new funding transaction spends an existing
+              contract. Use your own saved approval.
+            </p>
+            <label for="oldArchive">Previous archive</label>
+            <input type="file" id="oldArchive" />
+            <label for="oldId">Previous approved offer ID · hex file</label>
+            <input type="file" id="oldId" />
+            <label for="oldFunding">Previous funding transaction · hex</label>
+            <input type="file" id="oldFunding" />
+            <label for="lenderPsbt">Lender approval · binary PSBT</label>
+            <input type="file" id="lenderPsbt" />
+            <p class="hint">
+              To check an approval before signing, include both new backup acknowledgments. You can
+              leave the new funding transaction blank.
+            </p>
+          </details>
+          <button id="submit" class="primary" type="submit">Verify contract</button>
+          <button id="clear" type="button">Clear files and results</button>
+        </form>
+        <div class="review">
+          <div role="status" id="status" data-kind="idle" aria-live="polite">
+            Choose local files or try the signed example.
+          </div>
+          <div id="report"></div>
+          <aside>
+            <h2>What this checks</h2>
+            <p>
+              The oracle signs an event and its possible outcomes. Its signature proves which key
+              signed. Your independent key and event ID establish whether you expected that oracle for
+              this loan.
+            </p>
+            <p>
+              The approved offer ID covers all agreed scripts, payouts, participant keys and the funding
+              plan. Review these before you save that ID.
+            </p>
+            <p>
+              Research only. No wallet, signing, broadcasting or chain lookup. This file cannot prove
+              that an output is funded or unspent, that a payment occurred, or that an oracle decision
+              is correct. Interest rates, maturity dates and other off-chain loan terms require
+              independent records.
+            </p>
+          </aside>
+        </div>
+      </div>
+    </main>
+    <!-- APP -->
+  </body>
+</html>

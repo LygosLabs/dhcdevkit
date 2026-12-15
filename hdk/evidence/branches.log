@@ -1,0 +1,9 @@
+typed portable handoff: both lender approvals verified before borrower signing. Both txids and weight bounds matched.
+typed lender offline: chose 11000000 sats from two preapproved successors, 4587 vB, alternative rejected, repaid 10990000 sats
+typed observer retained joint spend across restart and checkpoint, recovered splice from late archive
+typed fork replay: 11000000 to 12000000 sats, replaced two blocks with three, correct payout 11990000 sats, confirmed and pending events tracked independently, stale option unseen, no double count, checkpoint retained all witnessed decisions
+hash-cover portable handoff: both lender approvals verified before borrower signing. Both txids and weight bounds matched.
+hash-cover lender offline: chose 12000000 sats from two preapproved successors, 4587 vB, alternative rejected, repaid 11990000 sats
+hash-cover observer retained joint spend across restart and checkpoint, recovered splice from late archive
+hash-cover fork replay: 12000000 to 11000000 sats, replaced two blocks with three, correct payout 10990000 sats, confirmed and pending events tracked independently, stale option unseen, no double count, checkpoint retained all witnessed decisions
+Tests successful

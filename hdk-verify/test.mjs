@@ -1,0 +1,822 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { runInNewContext } from "node:vm";
+import { readFileSync, readdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { setTimeout as wait } from "node:timers/promises";
+import domino from "domino";
+import { encodeFrame, decodeArchive, parseFrameHeader } from "../hdk-js/dist/index.js";
+import { createVerifierSync } from "../hdk-wasm/dist/node.js";
+import { review, MAX_FRAME_SIZE } from "./verify.js";
+
+const sample = readFileSync("example.hdk"),
+  reference = readFileSync("example-policy.json");
+const expected = JSON.parse(reference),
+  verifier = createVerifierSync();
+const check = (frames, policy = expected) => review(verifier, frames, JSON.stringify(policy));
+const archive = await decodeArchive(sample, expected.offerId);
+const [offer, accept, sign] = await Promise.all(
+  ["offer", "accept", "sign"].map((k) => encodeFrame(k, archive[k])),
+);
+const fixtures = "./test/fixtures/";
+const fixture = (name) => readFileSync(fixtures + name + "/archive.hdk");
+const wrong =
+  "28b0feb342becc2773b1084f59c7a92513e81a1ba65729d8c87697f40771a6d188119fe41268a441ced3b3f3a8022e47";
+const corrupt = (s) => s.slice(0, -1) + (s.endsWith("a") ? "1" : "a");
+
+test("independent approval, oracle-only review and staged pre-signing", async () => {
+  const signed = await check([sample]);
+  assert.equal(signed.verdict, "match");
+  assert.equal(signed.actual.exits.length, 13);
+  assert.equal(signed.actual.exits.at(-1).lockTime, 120);
+  assert.equal(signed.actual.funding.feeSats, null);
+  assert.equal((await check([sample], {})).verdict, "incomplete");
+  const sparse = await check([sample], { oracleKeys: expected.oracleKeys });
+  assert.equal(sparse.verdict, "incomplete");
+  assert.deepEqual(sparse.checked, ["oracleKeys"]);
+  assert.ok(sparse.missing.includes("offerId"));
+  for (const [frames, lender] of [
+    [[offer], false],
+    [[accept, offer], true],
+  ]) {
+    const partial = await check(frames);
+    assert.deepEqual(partial.signatures, { oracle: true, lender, borrower: false });
+    assert.equal(partial.verdict, "incomplete");
+    assert.deepEqual(partial.actual, signed.actual);
+  }
+  assert.deepEqual(await check([sign, offer, accept]), { ...signed, stage: "Offer + Accept + Sign" });
+});
+
+test("genuine signature from a different oracle and changed agreed fields fail independently", async () => {
+  const full = (await check([sample])).actual;
+  const changed = (field, mutate) => {
+    const value = structuredClone(full[field]);
+    mutate(value);
+    return value;
+  };
+  const changes = {
+    oracleKeys: [wrong],
+    eventId: corrupt(full.eventId),
+    offerId: corrupt(full.offerId),
+    lockedSats: "9999999",
+    exitFeeSats: "10001",
+    profile: "hash-cover",
+    parties: changed("parties", (p) => (p.lender.joint = p.borrower.joint)),
+    funding: changed("funding", (p) => (p.inputs[0].outpoint = "wrong")),
+  };
+  for (const [key, value] of Object.entries(changes)) {
+    const r = await check([sample], { ...expected, [key]: value });
+    assert.equal(r.verdict, "mismatch");
+    assert.equal(r.signatures.oracle, true);
+    assert.deepEqual(r.mismatches, [key]);
+  }
+  for (const mutate of [
+    (x) => x.pop(),
+    (x) => x.at(-1).lockTime++,
+    (x) => (x[0].label = "other"),
+    (x) => x[1].outputs.reverse(),
+    (x) => (x[0].outputs[0].sats = "1"),
+    (x) => (x[1].outputs[0].script = x[0].outputs[0].script),
+  ]) {
+    const r = await check([sample], { ...expected, exits: changed("exits", mutate) });
+    assert.deepEqual(r.mismatches, ["exits"]);
+    assert.equal(r.verdict, "mismatch");
+  }
+  assert.equal((await check([offer], { oracleKeys: [wrong] })).verdict, "mismatch");
+});
+
+test("both profiles, numeric and named quorums, full payout lists, top-ups", async () => {
+  const cases = readdirSync(fixtures).filter((f) => f !== "manifest.json");
+  assert.equal(cases.length, 11);
+  for (const name of cases) {
+    const bytes = fixture(name);
+    const r = await check([bytes], {});
+    assert.equal(r.verdict, "incomplete");
+    assert.equal(r.signatures.borrower, true);
+    const policy = r.actual; // Round-trip test only, never a trust source.
+    assert.equal((await check([bytes], policy)).verdict, "match");
+    if (name.includes("multi")) assert.equal(policy.exits.length, 52);
+    if (name.includes("topup")) assert.equal(policy.funding.inputs.length, 2);
+    if (name.includes("2of3")) {
+      assert.equal(policy.oracleKeys.length, 3);
+      assert.equal(policy.threshold, 2);
+      assert.equal(policy.bits, name.includes("numeric") ? 16 : null);
+      assert.equal(policy.funding.feeSats, "10000");
+      assert.deepEqual((await check([bytes], { ...policy, threshold: 1 })).mismatches, ["threshold"]);
+      for (const keys of [policy.oracleKeys.toReversed(), [policy.oracleKeys[0]]]) {
+        assert.deepEqual((await check([bytes], { oracleKeys: keys })).mismatches, ["oracleKeys"]);
+      }
+    }
+  }
+});
+
+test("missing, duplicated, mixed, damaged or unsigned files cannot pass", async () => {
+  const foreign = fixture("hashcover-repay");
+  const other = await decodeArchive(foreign, parseFrameHeader(foreign).offerIdHex);
+  for (const files of [
+    [],
+    [sign],
+    [accept],
+    [offer, sign],
+    [offer, offer],
+    [sample, accept],
+    [sample, foreign],
+    [offer, await encodeFrame("accept", other.accept)],
+    [sample.subarray(0, -1)],
+    [new Uint8Array(MAX_FRAME_SIZE + 1)],
+  ]) {
+    await assert.rejects(check(files));
+  }
+  for (const role of ["borrower", "lender", "oracle"]) {
+    const a = structuredClone(archive);
+    if (role === "oracle") a.offer.announcement.signature = corrupt(a.offer.announcement.signature);
+    else {
+      const sigs = role === "borrower" ? a.sign.borrower : a.accept.lender;
+      sigs[sigs.length - 1] = corrupt(sigs.at(-1));
+    }
+    const bytes =
+      role === "oracle" ? await encodeFrame("offer", a.offer) : await encodeFrame("archive", a);
+    await assert.rejects(check([bytes]));
+  }
+});
+
+test("bad expectations are never silently discarded", async () => {
+  for (const p of [
+    '{"threshold":1,"threshold":1}',
+    '{"threshold":2.0}',
+    "null",
+    "[]",
+    ...[
+      { ...expected, oracleKey: wrong },
+      { threshold: 0 },
+      { oracleKeys: [wrong, wrong] },
+      { lockedSats: 1 },
+      { lockedSats: "03" },
+      { eventId: "" },
+      { offerId: "abc" },
+      { oracleKeys: ["aa"] },
+    ].map((p) => JSON.stringify(p)),
+  ]) {
+    await assert.rejects(review(verifier, [sample], p));
+  }
+});
+
+test("the bundled CLI distinguishes failed, incomplete and matching review", () => {
+  for (const [args, code, status] of [
+    [["example.hdk"], 2, "incomplete"],
+    [["--policy", "example-policy.json", "example.hdk"], 0, "match"],
+    [["--policy", "example-policy.json", fixtures + "hashcover-repay/archive.hdk"], 1, "mismatch"],
+    [["example-policy.json"], 1, "error"],
+  ]) {
+    const r = spawnSync(process.execPath, ["dist/hdk-verify.mjs", ...args], { encoding: "utf8" });
+    assert.equal(r.status, code);
+    assert.equal(JSON.parse(r.stdout || r.stderr).verdict, status);
+  }
+});
+
+function page() {
+  const win = domino.createWindow(readFileSync("dist/hdk-verify.html", "utf8"));
+  const document = win.document,
+    el = (id) => document.getElementById(id);
+  for (const id of [
+    "docs",
+    "exchange",
+    "pins",
+    "policy",
+    "funding",
+    "receipt",
+    "exit",
+    "lenderPsbt",
+    "spend",
+    "close",
+    "oldArchive",
+    "oldId",
+    "oldFunding",
+  ])
+    Object.defineProperty(el(id), "files", { writable: true, value: [] });
+  const event = (id, name) =>
+    el(id).dispatchEvent(new win.Event(name, { bubbles: true, cancelable: true }));
+  const status = () => el("status").getAttribute("data-kind");
+  const run = async (id = "files") => {
+    event(id, id === "files" ? "submit" : "click");
+    for (let i = 0; status() === "checking" && i < 500; i++) await wait(5);
+    return status();
+  };
+  // No fetch, storage, network or wallet objects.
+  runInNewContext(el("files").ownerDocument.querySelector("script").textContent, {
+    document,
+    atob,
+    URL,
+    TextEncoder,
+    TextDecoder,
+    WebAssembly,
+    Uint8Array,
+    ArrayBuffer,
+    DataView,
+    crypto: globalThis.crypto,
+  });
+  return { el, event, status, run };
+}
+
+test("local HTML verifies a sample and shows an authentic signature plus oracle mismatch", async () => {
+  const { el, run } = page();
+  assert.equal(await run("demo"), "match", el("status").textContent);
+  assert.equal(el("report").querySelectorAll("details").length, 13);
+  assert.equal(await run("wrong"), "mismatch");
+  assert.ok(el("report").textContent.includes("13 of 13 verified"));
+  assert.ok(el("report").textContent.includes("Oracle keys · Mismatch"));
+  assert.equal(await run("wrong"), "match");
+});
+
+test("local inputs, missing expectations, failure and stale selection clear previous results", async () => {
+  const { el, event, run, status } = page();
+  el("docs").files = [new File([sample], "a.hdk")];
+  assert.equal(await run(), "incomplete");
+  el("keys").value = wrong;
+  event("keys", "input");
+  assert.equal(status(), "idle");
+  assert.equal(el("report").textContent, "");
+  assert.equal(await run(), "mismatch");
+  el("policy").files = [new File([reference], "expect.json")];
+  event("policy", "change");
+  assert.ok(el("manual").hidden);
+  assert.equal(await run(), "match");
+  el("docs").files = [new File([sample.subarray(1)], "a.hdk")];
+  assert.equal(await run(), "error");
+  assert.equal(el("report").textContent, "");
+  el("docs").files = [new File([sample], "a.hdk")];
+  event("files", "submit");
+  event("docs", "change");
+  await wait(30);
+  assert.equal(status(), "idle");
+  assert.equal(el("report").textContent, "");
+});
+
+const from = (dir) => (name) => readFileSync("walkthrough/" + dir + "/" + name);
+const initial = from("initial"),
+  top = from("topup");
+const approvedPrevious = {
+  archive: initial("archive.hdk"),
+  id: initial("approved.id"),
+  funding: initial("funding.hex"),
+};
+const archives = (f) => [f("archive.hdk"), f("borrower.ack"), f("lender.ack")];
+const transcripts = (f) => ["offer.hdk", "accept.hdk", "sign.hdk", "borrower.ack", "lender.ack"].map(f);
+const topChecks = {
+  previous: [approvedPrevious],
+  lenderPsbt: top("lender.psbt"),
+  funding: top("funding.hex"),
+  receipt: top("receipt.json"),
+  exit: top("exit.hex"),
+};
+const topReview = (options, frames = archives(top)) =>
+  review(verifier, frames, top("reference.json"), options);
+function damagedWitness(bytes) {
+  const original = bytes.toString().trim();
+  const decoded = Buffer.from(original, "hex");
+  decoded[decoded.length - 400] ^= 1;
+  const changed = decoded.toString("hex");
+  const tx = verifier.inspectFundingTx(original),
+    other = verifier.inspectFundingTx(changed);
+  assert.equal(tx.txid, other.txid);
+  assert.notEqual(tx.wtxid, other.wtxid);
+  return Buffer.from(changed);
+}
+
+test("both acknowledgments refer to the same archive, regardless of message order", async () => {
+  for (const f of [initial, top]) {
+    const [a, b, l] = archives(f);
+    const checked = (files, options) => review(verifier, files, f("reference.json"), options);
+    const reference = await checked([l, a, b]);
+    assert.equal(reference.verdict, "match");
+    assert.deepEqual(reference.evidence.backups, { required: true, borrower: true, lender: true });
+    assert.deepEqual(await checked(transcripts(f).reverse()), {
+      ...reference,
+      stage: "Offer + Accept + Sign",
+    });
+    for (const [ack, role] of [
+      [b, "borrower"],
+      [l, "lender"],
+    ]) {
+      const partial = await checked([a, ack]);
+      assert.equal(partial.verdict, "incomplete");
+      assert.equal(partial.evidence.backups[role], true);
+      assert.equal(partial.evidence.backups.required, true);
+    }
+    assert.equal((await checked([a], { requireBackups: true })).verdict, "incomplete");
+    const damaged = Buffer.from(l);
+    damaged[damaged.length - 6] = damaged.at(-6) === 97 ? 98 : 97;
+    const foreign = (f === top ? initial : top)("lender.ack");
+    for (const frames of [
+      [a, l, l],
+      [a, b, b],
+      [a, b, l, l],
+      [a, b, foreign],
+      [a, damaged],
+      [f("offer.hdk"), b],
+      [b, l],
+    ])
+      await assert.rejects(checked(frames));
+  }
+});
+
+test("full funding witnesses and explicit body comparisons convey different facts", async () => {
+  const funding = initial("funding.hex");
+  const check = (opts) => review(verifier, archives(initial), initial("reference.json"), opts);
+  const r = await check({ funding });
+  assert.equal(r.verdict, "match");
+  assert.equal(r.evidence.chainChecked, false);
+  assert.equal(r.evidence.funding.witnessesVerified, true);
+  assert.equal(r.evidence.funding.txid + ":0", r.collateralOutpoint);
+  assert.equal(r.evidence.funding.feeSats, "10000");
+  assert.deepEqual(
+    r.evidence.funding.inputs.map((i) => i.kind),
+    ["wallet"],
+  );
+  const damaged = damagedWitness(funding);
+  await assert.rejects(check({ funding: damaged }));
+  const body = (await check({ observed: damaged })).evidence.funding;
+  assert.equal(body.witnessesVerified, false);
+  assert.equal(body.txid, r.evidence.funding.txid);
+  const unsigned = Buffer.from(verifier.verifyOffer(initial("offer.hdk")).fundingTxHex);
+  await assert.rejects(check({ funding: unsigned }));
+  for (const opts of [
+    { observed: topChecks.funding },
+    { funding, observed: funding },
+    { funding: Buffer.from(" ") },
+    { funding, previous: [approvedPrevious] },
+  ])
+    await assert.rejects(check(opts));
+  const compact = readFileSync(fixtures + "typed-repay/funding.hex");
+  await assert.rejects(
+    review(verifier, [fixture("typed-repay")], "{}", { funding: compact }),
+    /compact offer/,
+  );
+  const snapshot = await review(verifier, [fixture("typed-repay")], "{}", { observed: compact });
+  assert.equal(snapshot.evidence.funding.witnessesVerified, false);
+});
+
+test("borrower can check a lender PSBT before signing, then check both witnesses and exact exit", async () => {
+  const { previous, lenderPsbt, funding, receipt } = topChecks;
+  const proposed = await topReview({ previous, lenderPsbt });
+  assert.equal(proposed.verdict, "match");
+  const approval = proposed.evidence.lenderPreapproval;
+  assert.equal(approval.previousOfferId, approvedPrevious.id.toString());
+  assert.equal(approval.collateralDeltaSats, "2000000");
+  assert.equal(proposed.evidence.funding, null);
+  const complete = await topReview(topChecks);
+  const { funding: signed, settlement } = complete.evidence;
+  assert.equal(complete.verdict, "match");
+  assert.equal(signed.witnessesVerified, true);
+  assert.deepEqual(
+    signed.inputs.map((i) => i.kind),
+    ["predecessor", "wallet"],
+  );
+  assert.equal(signed.inputs[0].predecessorOfferId, approval.previousOfferId);
+  assert.ok(signed.vbytes <= approval.estimatedVbytes);
+  assert.equal(settlement.label, "liquidate-07");
+  assert.equal(settlement.exactTransactionChecked, true);
+  assert.deepEqual(
+    settlement.outputs,
+    complete.expected.exits.find((e) => e.label === settlement.label).outputs,
+  );
+  assert.deepEqual(
+    settlement.outputs.map((o) => o.sats),
+    ["10191500", "1798500"],
+  );
+  assert.deepEqual((await topReview(topChecks, transcripts(top))).evidence, complete.evidence);
+  const reconstructed = (await topReview({ previous, funding, receipt })).evidence.settlement;
+  assert.deepEqual(reconstructed, { ...settlement, exactTransactionChecked: false });
+  const mismatched = await review(verifier, archives(top), initial("reference.json"), topChecks);
+  assert.equal(mismatched.verdict, "mismatch");
+  assert.ok(mismatched.mismatches.includes("funding"));
+  assert.ok(mismatched.mismatches.includes("eventId"));
+});
+
+test("incomplete update evidence, foreign approvals and mismatched exit witnesses are refused", async () => {
+  const { previous, lenderPsbt, funding, exit, receipt } = topChecks;
+  const psbt = Buffer.from(lenderPsbt);
+  psbt[psbt.length - 400] ^= 1;
+  const wrongReceipt = JSON.parse(receipt);
+  wrongReceipt.opening = corrupt(wrongReceipt.opening);
+  for (const change of [
+    { id: top("approved.id") },
+    { funding },
+    { archive: top("archive.hdk") },
+    { id: Buffer.from("") },
+  ])
+    await assert.rejects(topReview({ ...topChecks, previous: [{ ...approvedPrevious, ...change }] }));
+  for (const options of [
+    { funding },
+    { previous },
+    { lenderPsbt },
+    { previous, lenderPsbt: psbt },
+    { previous: [...previous, ...previous], funding },
+    { funding, previous, exit },
+    { receipt, exit },
+    { ...topChecks, receipt: Buffer.from(JSON.stringify(wrongReceipt)) },
+    { ...topChecks, exit: damagedWitness(exit) },
+    { ...topChecks, funding: damagedWitness(funding) },
+  ])
+    await assert.rejects(topReview(options));
+  await assert.rejects(topReview({ previous, lenderPsbt }, [top("archive.hdk")]));
+});
+
+test("standalone CLI reads a preapproval and an exact proposed settlement from disk", () => {
+  const path = "walkthrough/",
+    d = path + "topup/",
+    old = path + "initial/";
+  const base = ["--policy", d + "reference.json", d + "archive.hdk", "--require-backups"];
+  const ready = [
+    ...base,
+    d + "lender.ack",
+    d + "borrower.ack",
+    "--previous",
+    old + "archive.hdk",
+    old + "approved.id",
+    old + "funding.hex",
+    "--lender-psbt",
+    d + "lender.psbt",
+  ];
+  const signed = [
+    ...ready,
+    "--funding",
+    d + "funding.hex",
+    "--receipt",
+    d + "receipt.json",
+    "--exit",
+    d + "exit.hex",
+  ];
+  for (const [args, code] of [
+    [base, 2],
+    [ready, 0],
+    [signed, 0],
+    [[...signed, "--funding", d + "funding.hex"], 1],
+    [[...base, "--previous"], 1],
+    [[...ready, "--policy", d + "reference.json"], 1],
+  ]) {
+    const cmd = spawnSync(process.execPath, ["dist/hdk-verify.mjs", ...args], { encoding: "utf8" });
+    assert.equal(cmd.status, code, cmd.stderr);
+    const data = JSON.parse(cmd.stdout || cmd.stderr);
+    if (args === signed) {
+      assert.equal(data.evidence.settlement.exactTransactionChecked, true);
+      assert.equal(data.evidence.funding.witnessesVerified, true);
+      assert.ok(!cmd.stdout.includes(JSON.parse(topChecks.receipt).opening));
+    }
+  }
+});
+
+test("embedded walkthrough advances through eight real checks and keeps the wrong-key warning", async () => {
+  const { el, run } = page();
+  assert.equal(await run("walk"), "incomplete", el("status").textContent);
+  assert.ok(el("report").textContent.includes("Awaiting message"));
+  assert.equal(await run("step-1"), "incomplete");
+  for (let n = 2; n < 8; n++) {
+    assert.equal(await run("step-" + n), "match", el("status").textContent);
+    const text = el("report").textContent;
+    if (n === 2) assert.ok(text.includes("No acknowledgment supplied"));
+    else assert.ok(text.includes("Acknowledgment verified"));
+    if (n === 5)
+      assert.ok(text.includes("Verified for input 0") && text.includes("No transaction supplied"));
+    if (n === 7)
+      assert.ok(
+        text.includes("Exact transaction and witness verified") && text.includes("10,191,500 sats"),
+      );
+  }
+  assert.equal(await run("wrong"), "mismatch");
+  assert.equal(await run("step-2"), "mismatch");
+  assert.equal(await run("wrong"), "match");
+});
+
+test("local HTML checks a full user-supplied top-up and refuses a changed witness", async () => {
+  const { el, run } = page();
+  const upload = (id, ...files) => {
+    el(id).files = files.map((f) => new File([f], id));
+  };
+  upload("docs", ...transcripts(top));
+  upload("policy", top("reference.json"));
+  upload("oldArchive", approvedPrevious.archive);
+  upload("oldId", approvedPrevious.id);
+  upload("oldFunding", approvedPrevious.funding);
+  for (const key of ["lenderPsbt", "funding", "receipt", "exit"]) upload(key, topChecks[key]);
+  assert.equal(await run(), "match", el("status").textContent);
+  assert.ok(el("report").textContent.includes("All input signatures verified"));
+  upload("exit", damagedWitness(topChecks.exit));
+  assert.equal(await run(), "error");
+  assert.equal(el("report").textContent, "");
+  upload("oldId");
+  assert.equal(await run(), "error");
+  assert.match(el("status").textContent, /three previous/);
+});
+
+test("equal txid and payments do not identify the outcome, even for a joint close", async () => {
+  const f = from("comparison"),
+    frames = archives(f),
+    reference = f("reference.json");
+  const withSpend = (opts) =>
+    review(verifier, frames, reference, { funding: f("funding.hex"), ...opts });
+  const close = f("close.json"),
+    joint = f("joint.hex"),
+    oracle = f("exit.hex");
+  const repayment = await withSpend({ spend: oracle });
+  const seen = repayment.evidence.settlement;
+  assert.equal(seen.kind, "outcome");
+  assert.equal(seen.label, "repay");
+  assert.deepEqual(seen.oracleIndices, [0]);
+  assert.deepEqual(
+    repayment.actual.exits.filter((_, i) => repayment.exitTxids[i] === seen.txid).map((e) => e.label),
+    ["cancel", "repay"],
+  );
+  const cooperative = await withSpend({ spend: joint, close });
+  const other = cooperative.evidence.settlement;
+  assert.equal(other.kind, "cooperative");
+  assert.deepEqual(other.oracleIndices, []);
+  assert.deepEqual(other.outputs, seen.outputs);
+  assert.equal(other.txid, seen.txid);
+  assert.notEqual(other.wtxid, seen.wtxid);
+  const changed = JSON.parse(close);
+  changed.fee_sats++;
+  changed.outputs[0].value--;
+  for (const opts of [
+    { spend: joint },
+    { spend: oracle, close },
+    { close },
+    { spend: joint, close: Buffer.from(JSON.stringify(changed)) },
+    { spend: joint, close: Buffer.from('{"fee_sats":2,"fee_sats":1,"outputs":[]}') },
+    { spend: damagedWitness(joint), close },
+    { spend: damagedWitness(oracle) },
+    { exit: joint, receipt: f("receipt.json") },
+    { spend: oracle, receipt: f("receipt.json") },
+  ])
+    await assert.rejects(withSpend(opts));
+  const { el, run } = page();
+  for (const [key, name] of [
+    ["policy", "reference.json"],
+    ["docs", "archive.hdk"],
+    ["funding", "funding.hex"],
+    ["spend", "joint.hex"],
+    ["close", "close.json"],
+  ])
+    el(key).files = [new File([f(name)], name)];
+  assert.equal(await run(), "match");
+  assert.ok(el("report").textContent.includes("Both verified against the independent close proposal"));
+});
+
+test("witness-only verification identifies numeric ranges, oracle subsets and timeouts", async () => {
+  for (const name of ["hashcover-numeric-2of3", "typed-quorum-2of3", "typed-timeout"]) {
+    const read = (file) => readFileSync(fixtures + name + "/" + file);
+    const go = (opts) =>
+      review(verifier, [read("archive.hdk")], "{}", { observed: read("funding.hex"), ...opts });
+    const evidence = (await go({ spend: read("exit.hex") })).evidence.settlement;
+    const byReceipt = (await go({ receipt: read("receipt.json"), exit: read("exit.hex") })).evidence
+      .settlement;
+    assert.equal(byReceipt.kind, evidence.kind);
+    assert.equal(evidence.receiptKind, null);
+    assert.equal(
+      byReceipt.receiptKind,
+      name.includes("numeric") ? "numeric" : name.includes("timeout") ? "timeout" : "quorum",
+    );
+    assert.deepEqual({ ...evidence, receiptKind: byReceipt.receiptKind, source: "receipt" }, byReceipt);
+    if (name.includes("numeric")) {
+      assert.equal(evidence.kind, "numeric");
+      assert.deepEqual(evidence.oracleIndices, [0, 2]);
+      assert.deepEqual(evidence.numericInterval, { first: "19968", last: "19999" });
+    } else if (name.includes("timeout")) {
+      assert.equal(evidence.kind, "timeout");
+      assert.equal(evidence.lockTime, 125);
+    } else assert.equal(evidence.oracleIndices.length, 2);
+  }
+});
+
+test("strict references require all fields and do not auto-approve an offer", async () => {
+  const opts = { requireTerms: true };
+  const r = await review(verifier, [sample], reference, opts);
+  assert.equal(r.verdict, "incomplete");
+  assert.deepEqual(r.unreferenced, ["profile", "bits", "parties", "funding", "exits"]);
+  assert.deepEqual(r.missing, r.unreferenced);
+  const exact = await topReview({ ...opts, requireBackups: true });
+  assert.equal(exact.checked.length, 11);
+  assert.equal(exact.verdict, "match");
+  assert.deepEqual(exact.differences, { count: 0, details: [] });
+  const { el, run } = page();
+  await run("walk");
+  assert.ok(el("report").textContent.includes("Approved offer ID · No reference"));
+  await run("step-1");
+  assert.ok(el("report").textContent.includes("Approved offer ID · No reference"));
+  await run("step-2");
+  assert.ok(el("report").textContent.includes("Approved offer ID · Matches"));
+  assert.ok(el("status").textContent.includes("backup acknowledgments"));
+  el("docs").files = [new File([sample], "demo.hdk")];
+  el("policy").files = [new File([reference], "expected.json")];
+  el("requireTerms").checked = true;
+  assert.equal(await run(), "incomplete");
+  assert.ok(el("status").textContent.includes("Payouts and locktimes"));
+});
+
+test("lookup is scoped to pre-signed exit outputs, never collateral, change or wallet inputs", async () => {
+  const terms = JSON.parse(top("reference.json"));
+  const named = terms.exits.find((e) => e.label === "liquidate-07");
+  const address = verifier.regtestAddress(named.outputs[1].script);
+  const target = { address, outcome: named.label, payoutSats: named.outputs[1].sats };
+  const full = await topReview({
+    ...target,
+    address: address.toUpperCase(),
+    requireTerms: true,
+    ...topChecks,
+  });
+  assert.equal(full.verdict, "match");
+  assert.equal(full.payoutCheck.address, address);
+  assert.deepEqual(full.payoutCheck.matches, [
+    {
+      exit: terms.exits.indexOf(named),
+      label: named.label,
+      output: 1,
+      sats: "1798500",
+      kind: "outcome",
+      lockTime: 0,
+    },
+  ]);
+  assert.equal(full.evidence.settlement.kind, "outcome");
+  assert.equal(full.evidence.settlement.receiptKind, "event");
+  assert.equal(full.addresses[full.evidence.settlement.outputs[1].script], address);
+  assert.equal((await topReview({ address })).payoutCheck.matches.length, 13);
+  for (const opts of [
+    { ...target, payoutSats: "1798501" },
+    { ...target, outcome: "repay" },
+    { address: verifier.regtestAddress(terms.funding.change[0].script) },
+    { address: verifier.regtestAddress(full.collateralScript) },
+  ]) {
+    const miss = await topReview(opts);
+    assert.equal(miss.verdict, "mismatch");
+    assert.deepEqual(miss.mismatches, ["payout"]);
+    assert.equal(miss.payoutCheck.matched, false);
+  }
+  for (const opts of [
+    { address: corrupt(address) },
+    { address: "" },
+    { outcome: "repay" },
+    { payoutSats: "1" },
+    { address, payoutSats: "0" },
+    { address, payoutSats: "01" },
+    { address, payoutSats: "2e2" },
+  ])
+    await assert.rejects(topReview(opts));
+  const partial = await review(verifier, [top("offer.hdk")], "{}", target);
+  assert.equal(partial.verdict, "incomplete");
+  assert.equal(partial.payoutCheck.matched, true);
+  const { el, run } = page();
+  el("docs").files = [new File([top("archive.hdk")], "contract.hdk")];
+  el("policy").files = [new File([top("reference.json")], "reference.json")];
+  for (const [k, v] of Object.entries(target)) el(k).value = v;
+  assert.equal(await run(), "match", el("status").textContent);
+  assert.ok(el("report").textContent.includes(address));
+  assert.ok(el("report").textContent.includes("✓ Your payout"));
+  el("payoutSats").value = "1798501";
+  assert.equal(await run(), "mismatch");
+  assert.ok(el("report").textContent.includes("No pre-signed exit output"));
+  const cli = (sats) =>
+    spawnSync(
+      "node",
+      [
+        "dist/hdk-verify.mjs",
+        "--policy",
+        "walkthrough/topup/reference.json",
+        "--require-terms",
+        "--address",
+        address,
+        "--outcome",
+        target.outcome,
+        "--payout-sats",
+        sats,
+        "walkthrough/topup/archive.hdk",
+      ],
+      { encoding: "utf8" },
+    );
+  assert.deepEqual(JSON.parse(cli(target.payoutSats).stdout).payoutCheck, full.payoutCheck);
+  assert.equal(cli("1798501").status, 1);
+});
+
+test("show the exact changed destination and amount, and bound the number of differences displayed", async () => {
+  const terms = JSON.parse(top("reference.json"));
+  const outputs = terms.exits[2].outputs;
+  outputs[1].script = outputs[0].script;
+  outputs[1].sats = "1798499";
+  const changed = await check([top("archive.hdk")], terms);
+  assert.equal(changed.differences.count, 2);
+  assert.deepEqual(
+    changed.differences.details.map((d) => d.path),
+    ["exits[2].outputs[1].sats", "exits[2].outputs[1].script"],
+  );
+  const { el, run } = page();
+  el("docs").files = [new File([top("archive.hdk")], "update.hdk")];
+  el("policy").files = [new File([JSON.stringify(terms)], "local.json")];
+  assert.equal(await run(), "mismatch");
+  assert.ok(el("report").textContent.includes('exits[2].outputs[1].sats · "liquidate-01"'));
+  for (const exit of terms.exits)
+    for (const o of exit.outputs) {
+      o.script = "6a";
+      o.sats = "10";
+    }
+  const many = await check([top("archive.hdk")], terms);
+  assert.equal(many.differences.count, 48);
+  assert.equal(many.differences.details.length, 24);
+  assert.deepEqual(many.mismatches, ["exits"]);
+});
+
+test("the six exported Rust restarts preserve local progress without supplying policy approval", async () => {
+  const input = from("restart");
+  const states = [
+    ["review", "borrower", "review", false],
+    ["approved", "borrower", "awaiting-accept", true],
+    ["accepted", "lender", "awaiting-sign", true],
+    ["signed", "borrower", "awaiting-backups", true],
+    ["one-backup", "borrower", "awaiting-backups", true],
+    ["complete", "lender", "backed-up", true],
+  ];
+  const files = (name) => ({ exchange: input(name + ".hdkx"), pins: input(name + ".pins.json") });
+  const policy = input("approved.json");
+  const run = (opts, reference = policy, frames = []) =>
+    review(verifier, frames, reference, { requireTerms: true, requireBackups: true, ...opts });
+  const { el, run: submit } = page();
+  for (const [name, role, stage, approved] of states) {
+    const opts = files(name);
+    const report = await run(opts);
+    const complete = stage === "backed-up";
+    assert.equal(report.exchange.stage.kind, stage);
+    assert.equal(report.exchange.role, role);
+    assert.equal(report.exchange.localApprovalPinned, approved);
+    assert.equal(report.exchange.signaturesVerified, true);
+    assert.equal(report.exchange.verifiedFullyAcknowledgedArchive, complete);
+    assert.equal(report.exchange.rollbackProtection, false);
+    assert.equal(report.verdict, complete ? "match" : "incomplete");
+    const path = "walkthrough/restart/" + name;
+    const flags = [
+      "--exchange",
+      path + ".hdkx",
+      "--pins",
+      path + ".pins.json",
+      "--policy",
+      "walkthrough/restart/approved.json",
+      "--require-terms",
+      "--require-backups",
+    ];
+    const cli = spawnSync("node", ["dist/hdk-verify.mjs", ...flags], { encoding: "utf8" });
+    assert.equal(cli.status, complete ? 0 : 2, cli.stderr);
+    assert.deepEqual(JSON.parse(cli.stdout).exchange, report.exchange);
+    for (const [key, file] of Object.entries({ ...opts, policy }))
+      el(key).files = [new File([file], key)];
+    el("requireBackups").checked = true;
+    el("requireTerms").checked = true;
+    assert.equal(await submit(), report.verdict, el("status").textContent);
+    assert.ok(el("report").textContent.includes(report.exchange.transcriptSha256));
+  }
+  const ready = files("complete");
+  const unpinned = await run(ready, input("pre-sign.json"));
+  assert.deepEqual(unpinned.missing, ["offerId"]);
+  assert.equal(unpinned.verdict, "incomplete");
+  assert.equal(unpinned.exchange.localApprovalPinned, true);
+  assert.deepEqual(unpinned.actual, (await check([input("Lender.hdk")], {})).actual);
+  const changed = JSON.parse(ready.pins);
+  changed.role = "borrower";
+  for (const opts of [
+    { pins: ready.pins },
+    { exchange: ready.exchange },
+    { ...ready, pins: files("approved").pins },
+    { ...ready, pins: Buffer.from(JSON.stringify(changed)) },
+  ])
+    await assert.rejects(run(opts));
+  await assert.rejects(run(ready, policy, [input("Lender.hdk")]));
+  el("exchange").files = [new File([files("signed").exchange], "stale")];
+  assert.equal(await submit(), "error");
+  assert.equal(el("report").textContent, "");
+});
+
+test("a linked lender approval and fully signed splice reveal the same changed payment destination", async () => {
+  const pre = await topReview({ previous: topChecks.previous, lenderPsbt: topChecks.lenderPsbt });
+  const after = await topReview({ previous: topChecks.previous, funding: topChecks.funding });
+  assert.deepEqual(after.evidence.update, pre.evidence.update);
+  const { previousSats, nextSats, collateralDeltaSats, prior } = after.evidence.update;
+  assert.deepEqual([previousSats, nextSats, collateralDeltaSats], ["10000000", "12000000", "2000000"]);
+  assert.equal(prior.length, 1);
+  const [old] = prior;
+  assert.equal(old.offerId, JSON.parse(initial("reference.json")).offerId);
+  assert.equal(old.input, 0);
+  assert.equal(old.oracleKeysChanged, false);
+  assert.equal(old.eventChanged, true);
+  assert.equal(old.menu.changed.filter((c) => c.amountsChanged).length, 13);
+  assert.deepEqual(
+    old.menu.changed.filter((c) => c.destinationsChanged).map((c) => c.label),
+    ["liquidate"],
+  );
+  assert.equal(old.changedSignerKeys.length, 4);
+  assert.deepEqual(old.menu.added, []);
+  assert.deepEqual(old.menu.removed, []);
+  assert.equal((await topReview({})).evidence.update, null);
+  const { el, run } = page();
+  await run("walk");
+  assert.equal(await run("step-5"), "match");
+  assert.ok(el("report").textContent.includes("10,000,000 sats → 12,000,000 sats (+2,000,000 sats)"));
+  assert.ok(
+    el("report").textContent.includes('New or reordered destinations on shared outcomes"liquidate"'),
+  );
+});

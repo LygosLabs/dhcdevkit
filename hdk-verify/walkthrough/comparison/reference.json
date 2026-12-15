@@ -1,0 +1,227 @@
+{
+  "oracleKeys": [
+    "4e78536b995eb6af155c1f68b67a91d4c3293c5c1c7fd3760dbee08faafd3df28a5f331811e083f13eeda7ff94e5bd0f"
+  ],
+  "threshold": 1,
+  "eventId": "9777948b4c2233c3be683409a0fc3ac92df08e7209ca26948748f7cadf4f697d",
+  "lockedSats": "10000000",
+  "exitFeeSats": "10000",
+  "offerId": "7d111a284e3fc3fd2cec3c7aba591df21cd3e53a8006cf70e00681626479170b",
+  "profile": "hash-cover",
+  "bits": null,
+  "parties": {
+    "borrower": {
+      "exits": "95ef3970df016783e7d0a97df52b167d533aa4b79086c554cc90857d8abfe01635ac8e42de9ae21d1b8acd21e3cf561c",
+      "joint": "1c80827b3644c806db96b4bd34b0922a846ef3cad448b656fdb333afdb7f23a15fda1e98557e99778e406258f8fb149a"
+    },
+    "lender": {
+      "exits": "90b3d92a299478c698de5e4af305457c6f3c46ec90ea8c566576ffbb573ca1b57480ad3af53b45b88d7f6101cd2d5d3d",
+      "joint": "783e9fce22f4e5e804714c21ddb532e083026fca7ac5bf9c991f10a34fc45b753639c7ae836a6be1b0cb39cd2449c586"
+    }
+  },
+  "funding": {
+    "inputs": [
+      {
+        "outpoint": "d9bae844e9130eccbb3863f670fd58e3186abacf55813eb8b926870d9a82adef:1",
+        "sats": "10040000",
+        "script": "522036c468bae2d98585396778f257ab38d80d1f205fe13f648f9e6b372129d85a16"
+      }
+    ],
+    "change": [
+      {
+        "sats": "30000",
+        "script": "522036c468bae2d98585396778f257ab38d80d1f205fe13f648f9e6b372129d85a16"
+      }
+    ],
+    "feeSats": "10000"
+  },
+  "exits": [
+    {
+      "kind": "outcome",
+      "label": "cancel",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "9990000",
+          "script": "52204c2be9bef4a3f9983e39e38080fd63177803362686520e1c98df943a7b7fbc29"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "liquidate",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "8491500",
+          "script": "5220314e927f7a95db17bb02c216e6dd287b48e3995693c5ebeccdca6ecc4762f4fc"
+        },
+        {
+          "sats": "1498500",
+          "script": "52204c2be9bef4a3f9983e39e38080fd63177803362686520e1c98df943a7b7fbc29"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "liquidate-01",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "8491500",
+          "script": "5220d9b1ac7ffe70d54124afce200619c6c55d430faadc15b19155a787aa4d2673b4"
+        },
+        {
+          "sats": "1498500",
+          "script": "52204c2be9bef4a3f9983e39e38080fd63177803362686520e1c98df943a7b7fbc29"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "liquidate-02",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "8491500",
+          "script": "5220295b5e1d2847fecc3def4c8703cfed14266417dff5a7c90d19170f528635af20"
+        },
+        {
+          "sats": "1498500",
+          "script": "52204c2be9bef4a3f9983e39e38080fd63177803362686520e1c98df943a7b7fbc29"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "liquidate-03",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "8491500",
+          "script": "52209522c90088db89a676315595535996fc25150ff5981d06c51924266cf6ed8a16"
+        },
+        {
+          "sats": "1498500",
+          "script": "52204c2be9bef4a3f9983e39e38080fd63177803362686520e1c98df943a7b7fbc29"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "liquidate-04",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "8491500",
+          "script": "5220fe2be863469cb0b4a39dc11bd34a3d23ea5cf0e6b018eecd32a0b8601513093a"
+        },
+        {
+          "sats": "1498500",
+          "script": "52204c2be9bef4a3f9983e39e38080fd63177803362686520e1c98df943a7b7fbc29"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "liquidate-05",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "8491500",
+          "script": "52205c9ebd012b74f0338d90707bbc66f40a7935494ddf4afa68751e18ecdf30cdf2"
+        },
+        {
+          "sats": "1498500",
+          "script": "52204c2be9bef4a3f9983e39e38080fd63177803362686520e1c98df943a7b7fbc29"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "liquidate-06",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "8491500",
+          "script": "5220d44a82dadfddde9866810b1701e860b0ea81e09ac80598b56084f7b7f89daa2a"
+        },
+        {
+          "sats": "1498500",
+          "script": "52204c2be9bef4a3f9983e39e38080fd63177803362686520e1c98df943a7b7fbc29"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "liquidate-07",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "8491500",
+          "script": "52206d2da885d19a396036b6ea1bc0b8c257792344fac89ef43f23d6b20472a1f144"
+        },
+        {
+          "sats": "1498500",
+          "script": "52204c2be9bef4a3f9983e39e38080fd63177803362686520e1c98df943a7b7fbc29"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "liquidate-08",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "8491500",
+          "script": "5220f478c24df299c22e9b8164b8a85159f14527a71ebd26a06394c55d2178a984ce"
+        },
+        {
+          "sats": "1498500",
+          "script": "52204c2be9bef4a3f9983e39e38080fd63177803362686520e1c98df943a7b7fbc29"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "liquidate-09",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "8491500",
+          "script": "5220a29877ba8a9f397c3fa3a66e51daf6cc2b1826f6ae0b835376215910406c6ccb"
+        },
+        {
+          "sats": "1498500",
+          "script": "52204c2be9bef4a3f9983e39e38080fd63177803362686520e1c98df943a7b7fbc29"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "liquidate-10",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "8491500",
+          "script": "52203cdd39e8c4283b4bd6583dd544b26fd9811b36f1bc78ef4d2e615576b4206bcf"
+        },
+        {
+          "sats": "1498500",
+          "script": "52204c2be9bef4a3f9983e39e38080fd63177803362686520e1c98df943a7b7fbc29"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "repay",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "9990000",
+          "script": "52204c2be9bef4a3f9983e39e38080fd63177803362686520e1c98df943a7b7fbc29"
+        }
+      ]
+    }
+  ]
+}

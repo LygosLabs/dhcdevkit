@@ -1,0 +1,54 @@
+[package]
+name = "discreet-hash-contracts"
+version = "0.2.0-alpha.3"
+edition = "2024"
+publish = false
+description = "Experimental Discreet Hash Contracts with pre-signed Bitcoin exits and hash-based oracles on SHRINCSnet regtest"
+readme = "README.md"
+keywords = ["bitcoin", "shrincs", "contracts", "oracle"]
+categories = ["cryptography::cryptocurrencies"]
+include = [
+    "/src/**/*.rs", "/tests/**/*.rs", "/examples/**/*.rs", "/fixtures/*.json",
+    "/tools/*.py", "/tools/*.sh", "/tools/*.html", "/*.md",
+    "/Cargo.toml", "/Cargo.lock", "/evidence/*.log", "/evidence/*.txt", "/evidence/*.csv"
+]
+
+[lib]
+name = "hdk"
+
+[[bin]]
+name = "hdk"
+path = "src/bin/hdk/main.rs"
+required-features = ["cli"]
+
+[[bin]]
+name = "hdk-oracle"
+path = "src/bin/hdk-oracle/main.rs"
+required-features = ["cli"]
+
+[[bin]]
+name = "hdk-peer"
+path = "src/bin/hdk-peer/main.rs"
+required-features = ["cli"]
+
+[features]
+first-use = []
+default = ["cli"]
+cli = ["dep:clap", "replay"]
+replay = ["dep:p521"]
+
+[dependencies]
+anyhow = "1"
+bitcoin = { version = "=0.32.102", features = ["serde"] }
+hex = { version = "0.4", features = ["serde"] }
+hmac = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+shrincs = "=0.2.0"
+getrandom = { version = "0.3", features = ["std"] }
+clap = { version = "4.6", optional = true, features = ["derive"] }
+p521 = { version = "0.13", optional = true, default-features = false, features = ["arithmetic"] }
+
+[profile.dev.package."*"]
+opt-level = 2

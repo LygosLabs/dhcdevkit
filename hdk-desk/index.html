@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>HDK · Offline recovery</title>
+<!-- STYLE -->
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark" aria-hidden="true">#</span> HDK <span class="sep">/</span> Recovery</div>
+  <span class="network">SHRINCSnet · Regtest</span>
+</header>
+<main>
+  <div class="top">
+    <h1>Check a settlement</h1>
+    <div class="switch" aria-label="Source" role="group">
+      <button id="sample" aria-pressed="true">Example</button>
+      <button id="local" aria-pressed="false">Open files</button>
+    </div>
+  </div>
+  <div id="demo" class="grid">
+    <label>Outcome
+      <select id="outcome">
+        <option value="0">Partial liquidation · 85%</option>
+        <option value="1">Full liquidation</option>
+        <option value="2">Repayment</option>
+        <option value="3">Cancellation</option>
+      </select>
+    </label>
+    <label>Recovery file
+      <select id="format">
+        <option value="claim">One recipient claim</option>
+        <option value="bundle">Complete backup</option>
+      </select>
+    </label>
+  </div>
+  <p id="hint">One synthetic loan with 52 signed exits. Switch outcomes to try mutually exclusive decisions. The funding transaction is a test fixture.</p>
+  <form id="files" hidden>
+    <div class="grid">
+      <label>Recovery file (.hdkc or .hdkr)<input required id="file" type="file" accept=".hdkc,.hdkr"></label>
+      <label>Observed funding hex (.hex)<input required id="funding" type="file" accept=".hex,.txt"></label>
+      <label>Independent verification value<input id="pin" required autocomplete="off" spellcheck="false" placeholder="64 hexadecimal characters"></label>
+      <label>Oracle receipt (optional)<input id="receipt" type="file" accept=".json"></label>
+    </div>
+    <p>Use the claim SHA-256 for a recipient file or the approved offer ID for a full backup. Obtain it independently. A receipt lets you assemble the transaction.</p>
+    <button id="check" class="primary" type="submit">Verify files</button>
+    <button id="clear" type="button">Clear</button>
+  </form>
+  <div id="status" role="status">Loading the embedded verifier…</div>
+  <article id="review" hidden>
+    <div class="summary">
+      <div><div class="caption">Collateral</div><h2><span id="locked"></span> <span class="unit">sats</span></h2></div>
+      <div><div class="caption">Miner fee</div><div id="fee" class="metric"></div></div>
+      <div><div class="caption">Exit size</div><div id="size" class="metric"></div></div>
+    </div>
+    <div id="payouts" hidden>
+      <div class="subhead"><h3>Agreed outputs</h3><span id="label"></span></div>
+      <div id="split" aria-hidden="true"></div>
+      <div id="rows"></div>
+    </div>
+    <div id="evidence"></div>
+    <details>
+      <summary>Transaction and verification details</summary>
+      <dl id="proof"></dl>
+    </details>
+    <div class="actions">
+      <button id="export" class="primary">Save settlement hex</button>
+      <button id="download">Export example inputs</button>
+    </div>
+    <div id="inputs" class="actions" hidden></div>
+  </article>
+  <footer>
+    <strong>Test coins only.</strong> Verification runs locally. This file cannot sign or broadcast. Check confirmation, unspent status, maturity and fee policy with your own node. Never enter wallet secrets.
+  </footer>
+</main>
+<script id="wasm" type="application/octet-stream"><!-- WASM --></script>
+<script id="fixtures" type="application/json"><!-- SAMPLES --></script>
+<!-- APP -->
+</body></html>

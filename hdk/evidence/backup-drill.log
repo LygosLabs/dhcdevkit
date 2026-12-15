@@ -1,0 +1,72 @@
+2026-12-13T14:08:18.909421Z TestFramework (INFO): PRNG seed is: 4727974313893179699
+2026-12-13T14:08:18.959918Z TestFramework (INFO): Initializing test directory <disposable regtest>
+2026-12-13T14:08:43.667216Z TestFramework (INFO): typed stateful verified 25 backups
+2026-12-13T14:09:07.139848Z TestFramework (INFO): typed stateful verified 50 backups
+2026-12-13T14:09:30.680682Z TestFramework (INFO): typed stateful verified 75 backups
+2026-12-13T14:09:54.117903Z TestFramework (INFO): typed stateful verified 100 backups
+2026-12-13T14:10:17.530863Z TestFramework (INFO): typed stateful verified 125 backups
+2026-12-13T14:10:41.089972Z TestFramework (INFO): typed stateful verified 150 backups
+2026-12-13T14:11:04.762658Z TestFramework (INFO): typed stateful verified 175 backups
+2026-12-13T14:11:28.637265Z TestFramework (INFO): typed stateful verified 200 backups
+2026-12-13T14:11:52.182388Z TestFramework (INFO): typed stateful verified 225 backups
+2026-12-13T14:12:15.964049Z TestFramework (INFO): typed stateful verified 250 backups
+2026-12-13T14:12:25.618720Z TestFramework (INFO): Completed loan 1/6, typed stateful, 260 renewals, repay, 246295 ms
+2026-12-13T14:12:50.346078Z TestFramework (INFO): hash-cover stateful verified 25 backups
+2026-12-13T14:13:14.081470Z TestFramework (INFO): hash-cover stateful verified 50 backups
+2026-12-13T14:13:37.936781Z TestFramework (INFO): hash-cover stateful verified 75 backups
+2026-12-13T14:14:02.070629Z TestFramework (INFO): hash-cover stateful verified 100 backups
+2026-12-13T14:14:26.586382Z TestFramework (INFO): hash-cover stateful verified 125 backups
+2026-12-13T14:14:50.615324Z TestFramework (INFO): hash-cover stateful verified 150 backups
+2026-12-13T14:15:14.977171Z TestFramework (INFO): hash-cover stateful verified 175 backups
+2026-12-13T14:15:39.768393Z TestFramework (INFO): hash-cover stateful verified 200 backups
+2026-12-13T14:16:04.699467Z TestFramework (INFO): hash-cover stateful verified 225 backups
+2026-12-13T14:16:28.948454Z TestFramework (INFO): hash-cover stateful verified 250 backups
+2026-12-13T14:16:38.885534Z TestFramework (INFO): Completed loan 2/6, hash-cover stateful, 260 renewals, liquidate, 253189 ms
+2026-12-13T14:17:38.478802Z TestFramework (INFO): typed mixed verified 25 backups
+2026-12-13T14:18:34.725157Z TestFramework (INFO): typed mixed verified 50 backups
+2026-12-13T14:19:30.446573Z TestFramework (INFO): typed mixed verified 75 backups
+2026-12-13T14:20:26.154080Z TestFramework (INFO): typed mixed verified 100 backups
+2026-12-13T14:21:22.053516Z TestFramework (INFO): typed mixed verified 125 backups
+2026-12-13T14:22:19.176134Z TestFramework (INFO): typed mixed verified 150 backups
+2026-12-13T14:23:14.768960Z TestFramework (INFO): typed mixed verified 175 backups
+2026-12-13T14:24:12.517387Z TestFramework (INFO): typed mixed verified 200 backups
+2026-12-13T14:25:08.767613Z TestFramework (INFO): typed mixed verified 225 backups
+2026-12-13T14:26:03.728871Z TestFramework (INFO): typed mixed verified 250 backups
+2026-12-13T14:26:25.920708Z TestFramework (INFO): Completed loan 3/6, typed mixed, 260 renewals, cancel, 586943 ms
+2026-12-13T14:27:22.724954Z TestFramework (INFO): hash-cover mixed verified 25 backups
+2026-12-13T14:28:17.249141Z TestFramework (INFO): hash-cover mixed verified 50 backups
+2026-12-13T14:29:13.768626Z TestFramework (INFO): hash-cover mixed verified 75 backups
+2026-12-13T14:30:10.813109Z TestFramework (INFO): hash-cover mixed verified 100 backups
+2026-12-13T14:31:09.899908Z TestFramework (INFO): hash-cover mixed verified 125 backups
+2026-12-13T14:32:04.888229Z TestFramework (INFO): hash-cover mixed verified 150 backups
+2026-12-13T14:33:00.941656Z TestFramework (INFO): hash-cover mixed verified 175 backups
+2026-12-13T14:33:56.081239Z TestFramework (INFO): hash-cover mixed verified 200 backups
+2026-12-13T14:34:51.041587Z TestFramework (INFO): hash-cover mixed verified 225 backups
+2026-12-13T14:35:46.196062Z TestFramework (INFO): hash-cover mixed verified 250 backups
+2026-12-13T14:36:08.134542Z TestFramework (INFO): Completed loan 4/6, hash-cover mixed, 260 renewals, liquidate-01, 582131 ms
+2026-12-13T14:37:38.264236Z TestFramework (INFO): typed stateless verified 25 backups
+2026-12-13T14:39:04.764481Z TestFramework (INFO): typed stateless verified 50 backups
+2026-12-13T14:40:32.454499Z TestFramework (INFO): typed stateless verified 75 backups
+2026-12-13T14:41:58.914793Z TestFramework (INFO): typed stateless verified 100 backups
+2026-12-13T14:43:26.052955Z TestFramework (INFO): typed stateless verified 125 backups
+2026-12-13T14:44:53.213514Z TestFramework (INFO): typed stateless verified 150 backups
+2026-12-13T14:46:20.022521Z TestFramework (INFO): typed stateless verified 175 backups
+2026-12-13T14:47:46.573547Z TestFramework (INFO): typed stateless verified 200 backups
+2026-12-13T14:49:13.475501Z TestFramework (INFO): typed stateless verified 225 backups
+2026-12-13T14:50:45.704152Z TestFramework (INFO): typed stateless verified 250 backups
+2026-12-13T14:51:26.655494Z TestFramework (INFO): Completed loan 5/6, typed stateless, 260 renewals, liquidate-02, 918410 ms
+2026-12-13T14:53:01.566901Z TestFramework (INFO): hash-cover stateless verified 25 backups
+2026-12-13T14:54:28.404801Z TestFramework (INFO): hash-cover stateless verified 50 backups
+2026-12-13T14:55:56.504709Z TestFramework (INFO): hash-cover stateless verified 75 backups
+2026-12-13T14:57:25.795846Z TestFramework (INFO): hash-cover stateless verified 100 backups
+2026-12-13T14:58:54.394023Z TestFramework (INFO): hash-cover stateless verified 125 backups
+2026-12-13T15:00:22.495459Z TestFramework (INFO): hash-cover stateless verified 150 backups
+2026-12-13T15:01:50.441193Z TestFramework (INFO): hash-cover stateless verified 175 backups
+2026-12-13T15:03:20.056648Z TestFramework (INFO): hash-cover stateless verified 200 backups
+2026-12-13T15:04:50.465063Z TestFramework (INFO): hash-cover stateless verified 225 backups
+2026-12-13T15:06:19.021286Z TestFramework (INFO): hash-cover stateless verified 250 backups
+2026-12-13T15:06:54.948105Z TestFramework (INFO): Completed loan 6/6, hash-cover stateless, 260 renewals, liquidate-03, 928181 ms
+2026-12-13T15:06:54.948219Z TestFramework (INFO): Verified 6 loan lifecycles with 1560 splices and 1572 distinct contract transactions.
+2026-12-13T15:06:54.998719Z TestFramework (INFO): Stopping nodes
+2026-12-13T15:06:55.150353Z TestFramework (INFO): Cleaning up <disposable regtest> on exit
+2026-12-13T15:06:55.150412Z TestFramework (INFO): Tests successful

@@ -1,0 +1,19 @@
+    Finished `release` profile [optimized] target(s) in 0.02s
+2026-12-13T14:43:43.588512Z TestFramework (INFO): PRNG seed is: 7497316325844483769
+2026-12-13T14:43:43.639258Z TestFramework (INFO): Initializing test directory <disposable regtest>
+2026-12-13T14:43:45.825770Z TestFramework (INFO): sponsored typed short-short first-use: parent 451 vB (1802 WU, 1 sat) + child 296 vB (1182 WU, 3826 sat) = 747 vB, pkg fee 3827 sat @ 5123 sat/kvB, repay 9989759 sat
+2026-12-13T14:43:47.851156Z TestFramework (INFO): sponsored typed short-short stateless: parent 451 vB (1802 WU, 1 sat) + child 1603 vB (6411 WU, 10522 sat) = 2054 vB, pkg fee 10523 sat @ 5123 sat/kvB, repay 9989759 sat
+2026-12-13T14:43:49.863300Z TestFramework (INFO): sponsored typed short-short first-use-rbf-stateless: parent 451 vB (1802 WU, 1 sat) + child 1603 vB (6411 WU, 30809 sat) = 2054 vB, pkg fee 30810 sat @ 15000 sat/kvB (RBF from 296 vB / 3827 sat @ 5123), repay 9989759 sat
+2026-12-13T14:43:52.039842Z TestFramework (INFO): sponsored typed stateless-stateless first-use: parent 3065 vB (12260 WU, 1 sat) + child 296 vB (1182 WU, 17218 sat) = 3361 vB, pkg fee 17219 sat @ 5123 sat/kvB, repay 9989759 sat
+2026-12-13T14:43:54.293219Z TestFramework (INFO): sponsored typed stateless-stateless stateless: parent 3065 vB (12260 WU, 1 sat) + child 1603 vB (6411 WU, 23914 sat) = 4668 vB, pkg fee 23915 sat @ 5123 sat/kvB, repay 9989759 sat
+2026-12-13T14:43:56.542935Z TestFramework (INFO): sponsored typed stateless-stateless first-use-rbf-stateless: parent 3065 vB (12260 WU, 1 sat) + child 1603 vB (6411 WU, 70019 sat) = 4668 vB, pkg fee 70020 sat @ 15000 sat/kvB (RBF from 296 vB / 17219 sat @ 5123), repay 9989759 sat
+2026-12-13T14:43:58.435384Z TestFramework (INFO): sponsored hash-cover short-short first-use: parent 450 vB (1800 WU, 1 sat) + child 296 vB (1181 WU, 3821 sat) = 746 vB, pkg fee 3822 sat @ 5123 sat/kvB, repay 9989759 sat
+2026-12-13T14:44:00.394486Z TestFramework (INFO): sponsored hash-cover short-short stateless: parent 450 vB (1800 WU, 1 sat) + child 1603 vB (6410 WU, 10517 sat) = 2053 vB, pkg fee 10518 sat @ 5123 sat/kvB, repay 9989759 sat
+2026-12-13T14:44:02.383964Z TestFramework (INFO): sponsored hash-cover short-short first-use-rbf-stateless: parent 450 vB (1800 WU, 1 sat) + child 1603 vB (6410 WU, 30794 sat) = 2053 vB, pkg fee 30795 sat @ 15000 sat/kvB (RBF from 296 vB / 3822 sat @ 5123), repay 9989759 sat
+2026-12-13T14:44:04.549687Z TestFramework (INFO): sponsored hash-cover stateless-stateless first-use: parent 3065 vB (12258 WU, 1 sat) + child 296 vB (1181 WU, 17218 sat) = 3361 vB, pkg fee 17219 sat @ 5123 sat/kvB, repay 9989759 sat
+2026-12-13T14:44:06.813334Z TestFramework (INFO): sponsored hash-cover stateless-stateless stateless: parent 3065 vB (12258 WU, 1 sat) + child 1603 vB (6410 WU, 23914 sat) = 4668 vB, pkg fee 23915 sat @ 5123 sat/kvB, repay 9989759 sat
+2026-12-13T14:44:09.041828Z TestFramework (INFO): sponsored hash-cover stateless-stateless first-use-rbf-stateless: parent 3065 vB (12258 WU, 1 sat) + child 1603 vB (6410 WU, 70019 sat) = 4668 vB, pkg fee 70020 sat @ 15000 sat/kvB (RBF from 296 vB / 17219 sat @ 5123), repay 9989759 sat
+2026-12-13T14:44:09.042113Z TestFramework (INFO): 12 sponsored anchored rollovers confirmed (48 distinct txs, 4 child-only RBFs with restored stateless sponsor, 12 successor repayments).
+2026-12-13T14:44:09.092534Z TestFramework (INFO): Stopping nodes
+2026-12-13T14:44:09.243913Z TestFramework (INFO): Cleaning up <disposable regtest> on exit
+2026-12-13T14:44:09.243967Z TestFramework (INFO): Tests successful

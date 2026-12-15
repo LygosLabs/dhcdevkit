@@ -1,0 +1,9 @@
+lock  1033 vB   1033 sats  0206a418ffc48bfbbdd97f85308da3e6264bf5e82a1941fd0b89ac2a6f85b06f
+T0     513 vB    513 sats  79e46b944ead1e89e2104f284e7219de5e00652a7be66ed827308c6772c00a8d
+H0     513 vB    513 sats  d372806853d1c98627854bdebc25f7785edf59010933b9cd18411ea6e2f47e81
+H3     657 vB    657 sats  356a363f5978476d57eafbe2fbd9aa55e0e77cc3b4525a29a10fcf0efe356831
+H3b    462 vB    462 sats  8ee356b13987f6a8457e11d53a2b27196cb822bc4d304bba3f39224589cbfed7
+T3    1749 vB   1749 sats  25ce29e6ce6516da62fbd2bc0e8a0f21aa4c6b10adb90d8e576c1b79f188ef88
+T3b    513 vB    513 sats  51e248b5bea02d5e8ee9bc8c22e1b2555895f19aa998e0076b0ac56ec525d60e
+T4     677 vB    677 sats  70542989a75cf833497e4d862985c3dffabf1a93ccc6883b5c1453ffd5ff20fa
+Verified 8 transactions, including P2MR paths and signatures. Block inclusion is outside this check.

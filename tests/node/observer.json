@@ -1,0 +1,226 @@
+{
+  "checked_in_each_profile": {
+    "partial_confirmed_on_node": true,
+    "partial_confirmed_payout_sats": [
+      4000000,
+      7990000
+    ],
+    "partial_openings_per_row": [
+      11,
+      1,
+      11
+    ],
+    "recovery": {
+      "disconnected_spend_refused": true,
+      "exact_active_witness_exported": true,
+      "guard_rejections_preserved_snapshot": true,
+      "other_witness_same_txid_refused": true
+    },
+    "rust_tracker_api": {
+      "canonical_snapshot": {
+        "balance_sats": 0,
+        "complete_voters": [
+          0,
+          2
+        ],
+        "confirmations": 2,
+        "exact_tx_bytes_preserved": true,
+        "status": "canonical",
+        "txid_unchanged_from_partial": true,
+        "wtxid_changed_from_partial": true,
+        "wtxid_matches_canonical": true
+      },
+      "partial_snapshot": {
+        "balance_sats": 0,
+        "canonical_accessor_is_none": true,
+        "complete_voters": [
+          0,
+          2
+        ],
+        "confirmations": 1,
+        "exact_tx_bytes_preserved": true,
+        "partial_oracles": [
+          1
+        ],
+        "status": "noncanonical",
+        "wtxid_matches_partial": true
+      },
+      "strict_identify_spend_on_confirmed_partial": "partial oracle vote",
+      "tracker_identify_spend_on_saved_partial_snapshot": "partial oracle vote",
+      "unclassified_without_successor": {
+        "canonical_accessor_is_none": true,
+        "exact_tx_bytes_preserved": true,
+        "input_index": 1,
+        "reason": "expected an exit or a known successor",
+        "status": "unclassified"
+      }
+    },
+    "same_txid_distinct_wtxid": true,
+    "watch_stages": {
+      "after_lock": {
+        "balance_sats": 10000000,
+        "confirmed": "locked",
+        "lock_confirmations": 1,
+        "lock_status": "confirmed",
+        "projected": "locked",
+        "retained": 1,
+        "topup_confirmations": 0,
+        "topup_status": "unseen"
+      },
+      "after_topup": {
+        "balance_sats": 12000000,
+        "confirmed": "locked",
+        "lock_confirmations": 2,
+        "lock_status": "spent",
+        "projected": "locked",
+        "retained": 2,
+        "topup_confirmations": 1,
+        "topup_status": "confirmed"
+      },
+      "confirmed_partial": {
+        "balance_sats": 0,
+        "classification": "noncanonical",
+        "complete_voters": [
+          0,
+          2
+        ],
+        "confirmed": "spent",
+        "lock_confirmations": 4,
+        "lock_status": "spent",
+        "partial_oracles": [
+          1
+        ],
+        "projected": "spent",
+        "retained": 1,
+        "spend_confirmations": 1,
+        "strict_match": false,
+        "topup_confirmations": 3,
+        "topup_status": "spent"
+      },
+      "disconnected_partial": {
+        "balance_sats": 12000000,
+        "confirmed": "locked",
+        "lock_confirmations": 3,
+        "lock_status": "spent",
+        "projected": "locked",
+        "retained": 0,
+        "topup_confirmations": 2,
+        "topup_status": "confirmed"
+      },
+      "final_checkpoint": {
+        "balance_sats": 0,
+        "classification": "canonical",
+        "complete_voters": [
+          0,
+          2
+        ],
+        "confirmed": "spent",
+        "lock_confirmations": 5,
+        "lock_status": "spent",
+        "partial_oracles": [],
+        "projected": "spent",
+        "retained": 0,
+        "spend_confirmations": 2,
+        "strict_match": true,
+        "topup_confirmations": 4,
+        "topup_status": "spent"
+      },
+      "partial_checkpoint": {
+        "balance_sats": 0,
+        "classification": "noncanonical",
+        "complete_voters": [
+          0,
+          2
+        ],
+        "confirmed": "spent",
+        "lock_confirmations": 4,
+        "lock_status": "spent",
+        "partial_oracles": [
+          1
+        ],
+        "projected": "spent",
+        "retained": 0,
+        "spend_confirmations": 1,
+        "strict_match": false,
+        "topup_confirmations": 3,
+        "topup_status": "spent"
+      },
+      "pending_canonical_same_txid": {
+        "balance_sats": 12000000,
+        "classification": "canonical",
+        "complete_voters": [
+          0,
+          2
+        ],
+        "confirmed": "locked",
+        "lock_confirmations": 3,
+        "lock_status": "spent",
+        "partial_oracles": [],
+        "projected": "spent",
+        "retained": 0,
+        "spend_confirmations": 0,
+        "strict_match": true,
+        "topup_confirmations": 2,
+        "topup_status": "spending"
+      },
+      "pending_partial": {
+        "balance_sats": 12000000,
+        "classification": "noncanonical",
+        "complete_voters": [
+          0,
+          2
+        ],
+        "confirmed": "locked",
+        "lock_confirmations": 3,
+        "lock_status": "spent",
+        "partial_oracles": [
+          1
+        ],
+        "projected": "spent",
+        "retained": 0,
+        "spend_confirmations": 0,
+        "strict_match": false,
+        "topup_confirmations": 2,
+        "topup_status": "spending"
+      },
+      "pre_exit_checkpoint": {
+        "balance_sats": 12000000,
+        "confirmed": "locked",
+        "lock_confirmations": 3,
+        "lock_status": "spent",
+        "projected": "locked",
+        "retained": 0,
+        "topup_confirmations": 2,
+        "topup_status": "confirmed"
+      },
+      "reorged_canonical": {
+        "balance_sats": 0,
+        "classification": "canonical",
+        "complete_voters": [
+          0,
+          2
+        ],
+        "confirmed": "spent",
+        "lock_confirmations": 5,
+        "lock_status": "spent",
+        "partial_oracles": [],
+        "projected": "spent",
+        "retained": 2,
+        "spend_confirmations": 2,
+        "strict_match": true,
+        "topup_confirmations": 4,
+        "topup_status": "spent"
+      }
+    }
+  },
+  "partial_exit": {
+    "hashcover": {
+      "vbytes": 1003,
+      "weight": 4011
+    },
+    "typed": {
+      "vbytes": 1004,
+      "weight": 4013
+    }
+  }
+}

@@ -1,0 +1,57 @@
+typed enum 2-of-3: incomplete vote rejected, mined lock/add/withdraw/exit [1605, 4587, 3079, 459] vB
+typed numeric 2-of-3: incomplete vote rejected, mined lock/add/withdraw/exit [1605, 4587, 3079, 953] vB
+hashcover enum 2-of-3: incomplete vote rejected, mined lock/add/withdraw/exit [1605, 4587, 3079, 459] vB
+hashcover numeric 2-of-3: incomplete vote rejected, mined lock/add/withdraw/exit [1605, 4587, 3079, 952] vB
+typed portable handoff: both lender approvals verified before borrower signing. Both txids and weight bounds matched.
+typed lender offline: chose 11000000 sats from two preapproved successors, 4587 vB, alternative rejected, repaid 10990000 sats
+typed mutual close: 3079 vB, 6000000 / 3990000 sats, no oracle decision
+typed no-change renewal with lender offline: 3049 vB parent (1 sat) rejected alone, 1603 vB child (23259 sat), mined together at 5 sat/vB, recovered repayment 9989759 sats
+typed no-change top-up with lender offline: 4557 vB parent (1 sat) rejected alone, 1603 vB child (30799 sat), mined together at 5 sat/vB, recovered repayment 11990000 sats
+typed repay: independent signers and oracle, both archives acknowledged, rotated lender, mined lock/top-up/exit [1605, 4587, 447] vB, payouts [11990000]
+typed liquidate: independent signers and oracle, both archives acknowledged, rotated lender, mined lock/top-up/exit [1605, 4587, 1793] vB, payouts [10191500, 1798500]
+hash-cover portable handoff: both lender approvals verified before borrower signing. Both txids and weight bounds matched.
+hash-cover lender offline: chose 12000000 sats from two preapproved successors, 4587 vB, alternative rejected, repaid 11990000 sats
+hash-cover mutual close: 3079 vB, 6000000 / 3990000 sats, no oracle decision
+hash-cover no-change renewal with lender offline: 3049 vB parent (1 sat) rejected alone, 1603 vB child (23259 sat), mined together at 5 sat/vB, recovered repayment 9989759 sats
+hash-cover no-change top-up with lender offline: 4557 vB parent (1 sat) rejected alone, 1603 vB child (30799 sat), mined together at 5 sat/vB, recovered repayment 11990000 sats
+hash-cover repay: independent signers and oracle, both archives acknowledged, rotated lender, mined lock/top-up/exit [1605, 4587, 446] vB, payouts [11990000]
+hash-cover liquidate: independent signers and oracle, both archives acknowledged, rotated lender, mined lock/top-up/exit [1605, 4587, 1793] vB, payouts [10191500, 1798500]
+Rejected 205 recipients (stateful) before signing: Error: too many exits for a balanced stateful signer
+Rejected 63 recipients (mixed) before signing: Error: proposed archive needs 4215182 bytes, exceeds the HDK v1 frame limit of 4194304
+Rejected 36 recipients (stateless) before signing: Error: proposed archive needs 4281901 bytes, exceeds the HDK v1 frame limit of 4194304
+Portable settlement matched typed stateful repay (48068 archive bytes)
+typed stateful repay []: 479 vB, outputs [9990000]
+Portable settlement matched hashcover stateful liquidate-10 (48102 archive bytes)
+hashcover stateful liquidate-10 []: 521 vB, outputs [8491500, 1498500]
+Portable settlement matched typed mixed liquidate-02 (182759 archive bytes)
+typed mixed liquidate-02 ['--rollover']: 1817 vB, outputs [8483000, 1497000]
+Portable settlement matched hashcover stateful liquidate-07-85 (161439 archive bytes)
+hashcover stateful liquidate-07-85 ['--lots', '--rollover']: 553 vB, outputs [8483000, 1497000]
+Portable settlement matched typed stateful liquidate-09-100 (161411 archive bytes)
+typed stateful liquidate-09-100 ['--lots']: 511 vB, outputs [9990000]
+Portable settlement matched hashcover stateless cancel (317478 archive bytes)
+hashcover stateless cancel []: 3061 vB, outputs [9990000]
+Portable settlement matched typed stateful timeout (48094 archive bytes)
+typed stateful timeout []: 463 vB, outputs [9990000]
+Portable settlement matched hashcover stateful repay (48298 archive bytes)
+hashcover stateful repay ['--top-up', '--reserve', '717c4cb5e2a53be1e35fee02ce79040aadc5099a2ab2a62a25825403d1afecc1:1', '--reserve-script', '51202913b252fe537830f843bfdc5fa7d20ba48639a87c86ff837b92d083c55ad7c1']: 478 vB, outputs [11980000]
+typed stateful: 204 recipients, 1022 signed exits, 3203679 archive bytes
+Portable settlement matched typed stateful liquidate-204-85 (3203679 archive bytes)
+typed stateful liquidate-204-85 ['--lots', '--recipients', '204']: 619 vB, outputs [8491500, 1498500]
+hashcover stateful: 204 recipients, 1022 signed exits, 3203930 archive bytes
+Portable settlement matched hashcover stateful liquidate-204-85 (3203930 archive bytes)
+hashcover stateful liquidate-204-85 ['--lots', '--recipients', '204']: 618 vB, outputs [8491500, 1498500]
+typed mixed: 62 recipients, 312 signed exits, 4148880 archive bytes
+Portable settlement matched typed mixed liquidate-62-85 (4148880 archive bytes)
+typed mixed liquidate-62-85 ['--lots', '--recipients', '62']: 1870 vB, outputs [8491500, 1498500]
+hashcover mixed: 62 recipients, 312 signed exits, 4149013 archive bytes
+Portable settlement matched hashcover mixed liquidate-62-85 (4149013 archive bytes)
+hashcover mixed liquidate-62-85 ['--lots', '--recipients', '62']: 1869 vB, outputs [8491500, 1498500]
+typed stateless: 35 recipients, 177 signed exits, 4164580 archive bytes
+Portable settlement matched typed stateless liquidate-35-85 (4164580 archive bytes)
+typed stateless liquidate-35-85 ['--lots', '--recipients', '35']: 3145 vB, outputs [8491500, 1498500]
+hashcover stateless: 35 recipients, 177 signed exits, 4164527 archive bytes
+Portable settlement matched hashcover stateless liquidate-35-85 (4164527 archive bytes)
+hashcover stateless liquidate-35-85 ['--lots', '--recipients', '35']: 3144 vB, outputs [8491500, 1498500]
+Mined 30 initial locks, two simple rolls, a fixed top-up, eighteen PSBT splices, four sponsor children, two mutual closes and 28 pre-signed settlements.
+Tests successful

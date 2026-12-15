@@ -1,0 +1,14 @@
+target/
+target-tools/
+node_modules/
+dist/
+dist-test/
+.lab/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+.DS_Store
+.env
+.env.*
+*.pem
+*.key

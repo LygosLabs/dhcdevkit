@@ -1,0 +1,112 @@
+2026-12-13T14:32:15.257458Z TestFramework (INFO): PRNG seed is: 6099406401969864870
+2026-12-13T14:32:15.307982Z TestFramework (INFO): Initializing test directory <disposable regtest>
+2026-12-13T14:32:33.649855Z TestFramework (INFO): typed stateful 1/1022 witnesses, 18.0s
+2026-12-13T14:32:40.666634Z TestFramework (INFO): typed stateful 10/1022 witnesses, 25.1s
+2026-12-13T14:33:12.303055Z TestFramework (INFO): typed stateful 50/1022 witnesses, 56.7s
+2026-12-13T14:33:51.174067Z TestFramework (INFO): typed stateful 100/1022 witnesses, 95.6s
+2026-12-13T14:34:30.003041Z TestFramework (INFO): typed stateful 150/1022 witnesses, 134.4s
+2026-12-13T14:35:08.640602Z TestFramework (INFO): typed stateful 200/1022 witnesses, 173.0s
+2026-12-13T14:35:48.237635Z TestFramework (INFO): typed stateful 250/1022 witnesses, 212.6s
+2026-12-13T14:36:27.425278Z TestFramework (INFO): typed stateful 300/1022 witnesses, 251.8s
+2026-12-13T14:37:06.735006Z TestFramework (INFO): typed stateful 350/1022 witnesses, 291.1s
+2026-12-13T14:37:46.320684Z TestFramework (INFO): typed stateful 400/1022 witnesses, 330.7s
+2026-12-13T14:38:25.111631Z TestFramework (INFO): typed stateful 450/1022 witnesses, 369.5s
+2026-12-13T14:39:05.000244Z TestFramework (INFO): typed stateful 500/1022 witnesses, 409.4s
+2026-12-13T14:39:45.104226Z TestFramework (INFO): typed stateful 550/1022 witnesses, 449.5s
+2026-12-13T14:40:24.841215Z TestFramework (INFO): typed stateful 600/1022 witnesses, 489.2s
+2026-12-13T14:41:03.789860Z TestFramework (INFO): typed stateful 650/1022 witnesses, 528.2s
+2026-12-13T14:41:42.733867Z TestFramework (INFO): typed stateful 700/1022 witnesses, 567.1s
+2026-12-13T14:42:21.818712Z TestFramework (INFO): typed stateful 750/1022 witnesses, 606.2s
+2026-12-13T14:43:01.613415Z TestFramework (INFO): typed stateful 800/1022 witnesses, 646.0s
+2026-12-13T14:43:41.159380Z TestFramework (INFO): typed stateful 850/1022 witnesses, 685.6s
+2026-12-13T14:44:20.282261Z TestFramework (INFO): typed stateful 900/1022 witnesses, 724.7s
+2026-12-13T14:44:59.675405Z TestFramework (INFO): typed stateful 950/1022 witnesses, 764.1s
+2026-12-13T14:45:38.543380Z TestFramework (INFO): typed stateful 1000/1022 witnesses, 802.9s
+2026-12-13T14:45:56.622786Z TestFramework (INFO): typed stateful 1022 witnesses accepted, repay changed to cancel at txid da4b6e13ba85713f0c1441a2afb8d34437ab8567a6ac4756263ac1d37bba9bd9 across reorg, 821.0s
+2026-12-13T14:45:56.624896Z TestFramework (INFO): All 1022 alternatives passed independent node admission checks
+2026-12-13T14:45:56.675390Z TestFramework (INFO): Stopping nodes
+2026-12-13T14:45:56.826556Z TestFramework (INFO): Cleaning up <disposable regtest> on exit
+2026-12-13T14:45:56.826607Z TestFramework (INFO): Tests successful
+2026-12-13T14:45:56.988980Z TestFramework (INFO): PRNG seed is: 3174705752286691878
+2026-12-13T14:45:57.039436Z TestFramework (INFO): Initializing test directory <disposable regtest>
+2026-12-13T14:46:14.771967Z TestFramework (INFO): hashcover stateful 1/1022 witnesses, 17.4s
+2026-12-13T14:46:21.743118Z TestFramework (INFO): hashcover stateful 10/1022 witnesses, 24.4s
+2026-12-13T14:46:52.769553Z TestFramework (INFO): hashcover stateful 50/1022 witnesses, 55.4s
+2026-12-13T14:47:31.994836Z TestFramework (INFO): hashcover stateful 100/1022 witnesses, 94.7s
+2026-12-13T14:48:11.141059Z TestFramework (INFO): hashcover stateful 150/1022 witnesses, 133.8s
+2026-12-13T14:48:50.803824Z TestFramework (INFO): hashcover stateful 200/1022 witnesses, 173.5s
+2026-12-13T14:49:29.970619Z TestFramework (INFO): hashcover stateful 250/1022 witnesses, 212.6s
+2026-12-13T14:50:10.474252Z TestFramework (INFO): hashcover stateful 300/1022 witnesses, 253.1s
+2026-12-13T14:50:57.050156Z TestFramework (INFO): hashcover stateful 350/1022 witnesses, 299.7s
+2026-12-13T14:51:41.991900Z TestFramework (INFO): hashcover stateful 400/1022 witnesses, 344.7s
+2026-12-13T14:52:24.363394Z TestFramework (INFO): hashcover stateful 450/1022 witnesses, 387.0s
+2026-12-13T14:53:06.155345Z TestFramework (INFO): hashcover stateful 500/1022 witnesses, 428.8s
+2026-12-13T14:53:45.196842Z TestFramework (INFO): hashcover stateful 550/1022 witnesses, 467.9s
+2026-12-13T14:54:24.481037Z TestFramework (INFO): hashcover stateful 600/1022 witnesses, 507.1s
+2026-12-13T14:55:03.689339Z TestFramework (INFO): hashcover stateful 650/1022 witnesses, 546.4s
+2026-12-13T14:55:44.569995Z TestFramework (INFO): hashcover stateful 700/1022 witnesses, 587.2s
+2026-12-13T14:56:24.203220Z TestFramework (INFO): hashcover stateful 750/1022 witnesses, 626.9s
+2026-12-13T14:57:05.553702Z TestFramework (INFO): hashcover stateful 800/1022 witnesses, 668.2s
+2026-12-13T14:57:47.049161Z TestFramework (INFO): hashcover stateful 850/1022 witnesses, 709.7s
+2026-12-13T14:58:27.313377Z TestFramework (INFO): hashcover stateful 900/1022 witnesses, 750.0s
+2026-12-13T14:59:07.219246Z TestFramework (INFO): hashcover stateful 950/1022 witnesses, 789.9s
+2026-12-13T14:59:46.971726Z TestFramework (INFO): hashcover stateful 1000/1022 witnesses, 829.6s
+2026-12-13T15:00:05.110902Z TestFramework (INFO): hashcover stateful 1022 witnesses accepted, repay changed to cancel at txid 379ff4f100e8f154607943a917004f6e23128ba018089608f97db6d4e4671222 across reorg, 847.8s
+2026-12-13T15:00:05.112707Z TestFramework (INFO): All 1022 alternatives passed independent node admission checks
+2026-12-13T15:00:05.163130Z TestFramework (INFO): Stopping nodes
+2026-12-13T15:00:05.313913Z TestFramework (INFO): Cleaning up <disposable regtest> on exit
+2026-12-13T15:00:05.313954Z TestFramework (INFO): Tests successful
+2026-12-13T15:00:05.476834Z TestFramework (INFO): PRNG seed is: 4387825244401782213
+2026-12-13T15:00:05.527244Z TestFramework (INFO): Initializing test directory <disposable regtest>
+2026-12-13T15:00:14.791936Z TestFramework (INFO): typed mixed 1/312 witnesses, 9.0s
+2026-12-13T15:00:22.285806Z TestFramework (INFO): typed mixed 10/312 witnesses, 16.5s
+2026-12-13T15:00:55.655883Z TestFramework (INFO): typed mixed 50/312 witnesses, 49.8s
+2026-12-13T15:01:37.252924Z TestFramework (INFO): typed mixed 100/312 witnesses, 91.4s
+2026-12-13T15:02:20.333750Z TestFramework (INFO): typed mixed 150/312 witnesses, 134.5s
+2026-12-13T15:03:03.524218Z TestFramework (INFO): typed mixed 200/312 witnesses, 177.7s
+2026-12-13T15:03:47.200536Z TestFramework (INFO): typed mixed 250/312 witnesses, 221.4s
+2026-12-13T15:04:30.920023Z TestFramework (INFO): typed mixed 300/312 witnesses, 265.1s
+2026-12-13T15:04:41.918351Z TestFramework (INFO): typed mixed 312 witnesses accepted, repay changed to cancel at txid 14c4af44b889e0f8eb1c1cfbd341c06f3c176f9eb0cf3c14b580960e2dfcc63e across reorg, 276.1s
+2026-12-13T15:04:41.920062Z TestFramework (INFO): All 312 alternatives passed independent node admission checks
+2026-12-13T15:04:41.970494Z TestFramework (INFO): Stopping nodes
+2026-12-13T15:04:42.121925Z TestFramework (INFO): Cleaning up <disposable regtest> on exit
+2026-12-13T15:04:42.121980Z TestFramework (INFO): Tests successful
+2026-12-13T15:04:42.295298Z TestFramework (INFO): PRNG seed is: 5000050180446807685
+2026-12-13T15:04:42.345870Z TestFramework (INFO): Initializing test directory <disposable regtest>
+2026-12-13T15:04:51.752790Z TestFramework (INFO): hashcover mixed 1/312 witnesses, 9.1s
+2026-12-13T15:04:59.340018Z TestFramework (INFO): hashcover mixed 10/312 witnesses, 16.7s
+2026-12-13T15:05:32.814686Z TestFramework (INFO): hashcover mixed 50/312 witnesses, 50.2s
+2026-12-13T15:06:14.905227Z TestFramework (INFO): hashcover mixed 100/312 witnesses, 92.3s
+2026-12-13T15:06:57.940762Z TestFramework (INFO): hashcover mixed 150/312 witnesses, 135.3s
+2026-12-13T15:07:40.458403Z TestFramework (INFO): hashcover mixed 200/312 witnesses, 177.8s
+2026-12-13T15:08:22.064342Z TestFramework (INFO): hashcover mixed 250/312 witnesses, 219.4s
+2026-12-13T15:09:04.283472Z TestFramework (INFO): hashcover mixed 300/312 witnesses, 261.6s
+2026-12-13T15:09:14.858672Z TestFramework (INFO): hashcover mixed 312 witnesses accepted, repay changed to cancel at txid 48965d937bff08e434d810b5fd4a678ddc3cde1e853d1e4f73e976b6167cd318 across reorg, 272.2s
+2026-12-13T15:09:14.860173Z TestFramework (INFO): All 312 alternatives passed independent node admission checks
+2026-12-13T15:09:14.910604Z TestFramework (INFO): Stopping nodes
+2026-12-13T15:09:15.061723Z TestFramework (INFO): Cleaning up <disposable regtest> on exit
+2026-12-13T15:09:15.061779Z TestFramework (INFO): Tests successful
+2026-12-13T15:09:15.228116Z TestFramework (INFO): PRNG seed is: 6742351284212835390
+2026-12-13T15:09:15.278576Z TestFramework (INFO): Initializing test directory <disposable regtest>
+2026-12-13T15:09:23.602530Z TestFramework (INFO): typed stateless 1/177 witnesses, 8.0s
+2026-12-13T15:09:31.024107Z TestFramework (INFO): typed stateless 10/177 witnesses, 15.5s
+2026-12-13T15:10:03.643878Z TestFramework (INFO): typed stateless 50/177 witnesses, 48.1s
+2026-12-13T15:10:44.157609Z TestFramework (INFO): typed stateless 100/177 witnesses, 88.6s
+2026-12-13T15:11:24.195711Z TestFramework (INFO): typed stateless 150/177 witnesses, 128.6s
+2026-12-13T15:11:46.140338Z TestFramework (INFO): typed stateless 177 witnesses accepted, repay changed to cancel at txid 10df22ee9adfbbcaecf9806d907d24a535620b1053607bb70196640178905348 across reorg, 150.6s
+2026-12-13T15:11:46.141654Z TestFramework (INFO): All 177 alternatives passed independent node admission checks
+2026-12-13T15:11:46.192094Z TestFramework (INFO): Stopping nodes
+2026-12-13T15:11:46.343006Z TestFramework (INFO): Cleaning up <disposable regtest> on exit
+2026-12-13T15:11:46.343051Z TestFramework (INFO): Tests successful
+2026-12-13T15:11:46.497427Z TestFramework (INFO): PRNG seed is: 5686809313903367246
+2026-12-13T15:11:46.547878Z TestFramework (INFO): Initializing test directory <disposable regtest>
+2026-12-13T15:11:54.532952Z TestFramework (INFO): hashcover stateless 1/177 witnesses, 7.7s
+2026-12-13T15:12:01.632198Z TestFramework (INFO): hashcover stateless 10/177 witnesses, 14.8s
+2026-12-13T15:12:33.431581Z TestFramework (INFO): hashcover stateless 50/177 witnesses, 46.6s
+2026-12-13T15:13:13.287378Z TestFramework (INFO): hashcover stateless 100/177 witnesses, 86.4s
+2026-12-13T15:13:52.810465Z TestFramework (INFO): hashcover stateless 150/177 witnesses, 126.0s
+2026-12-13T15:14:14.683785Z TestFramework (INFO): hashcover stateless 177 witnesses accepted, repay changed to cancel at txid 4831e9df32ea1517f1562f9f9b0a921f0d87628c320d58bbf900e3d5919265f0 across reorg, 147.8s
+2026-12-13T15:14:14.685340Z TestFramework (INFO): All 177 alternatives passed independent node admission checks
+2026-12-13T15:14:14.735747Z TestFramework (INFO): Stopping nodes
+2026-12-13T15:14:14.886755Z TestFramework (INFO): Cleaning up <disposable regtest> on exit
+2026-12-13T15:14:14.886802Z TestFramework (INFO): Tests successful

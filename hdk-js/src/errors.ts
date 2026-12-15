@@ -1,0 +1,81 @@
+export type HdkErrorCode =
+  | "INVALID_FRAME_SIZE"
+  | "OVERSIZE_FRAME"
+  | "INVALID_HEADER_PREFIX"
+  | "WRONG_KIND"
+  | "INVALID_PAYLOAD_LENGTH"
+  | "OFFER_ID_REQUIRED"
+  | "OFFER_ID_MISMATCH"
+  | "ARCHIVE_ID_MISMATCH"
+  | "NONCANONICAL_PAYLOAD"
+  | "INVALID_UTF8"
+  | "UTF8_BOM"
+  | "INVALID_UNICODE_SURROGATE"
+  | "INVALID_JSON"
+  | "DUPLICATE_KEY"
+  | "TRAILING_DATA"
+  | "MAX_DEPTH_EXCEEDED"
+  | "INVALID_TYPE"
+  | "UNKNOWN_FIELD"
+  | "MISSING_FIELD"
+  | "INVALID_INTEGER"
+  | "INVALID_HEX"
+  | "INVALID_DIGEST"
+  | "INVALID_KEY"
+  | "INVALID_OUTPOINT"
+  | "INVALID_PROFILE"
+  | "INVALID_ROLE"
+  | "INVALID_RECEIPT"
+  | "UNSUPPORTED_OUTCOME_MODE"
+  | "UNKNOWN_OUTCOME"
+  | "UNKNOWN_ORACLE"
+  | "DUPLICATE_ORACLE_VOTE"
+  | "INSUFFICIENT_QUORUM"
+  | "INVALID_OPENING"
+  | "CONFLICTING_NUMERIC_PREFIX"
+  | "NO_TIMEOUT_AGREED"
+  | "WEB_CRYPTO_UNAVAILABLE"
+  | "UNSUPPORTED_RECOVERY_HEADER"
+  | "UNSUPPORTED_RECOVERY_NETWORK"
+  | "RECOVERY_NETWORK_MISMATCH"
+  | "RECOVERY_LIMIT_EXCEEDED"
+  | "TRUNCATED_RECOVERY_FRAME"
+  | "RECOVERY_CHECKSUM_MISMATCH"
+  | "INVALID_FUNDING_TX"
+  | "INVALID_FRAGMENT_HEADER"
+  | "MIXED_RECOVERY_BACKUP"
+  | "CONFLICTING_RECOVERY_FRAGMENT"
+  | "INCOMPLETE_RECOVERY_FRAGMENTS"
+  | "UNSUPPORTED_EXCHANGE_TRANSCRIPT"
+  | "EXCHANGE_LIMIT_EXCEEDED"
+  | "TRUNCATED_EXCHANGE_TRANSCRIPT"
+  | "EXCHANGE_DIGEST_MISMATCH"
+  | "EXCHANGE_PARTY_MISMATCH"
+  | "EXCHANGE_APPROVAL_MISMATCH"
+  | "EXCHANGE_APPROVAL_REQUIRED"
+  | "EXCHANGE_SLOT_ORDER"
+  | "EXCHANGE_ROLE_MISMATCH"
+  | "EXCHANGE_INVALID_FRAME"
+  | "EXCHANGE_FRAME_UNAVAILABLE"
+  | "EXCHANGE_CONFLICTING_FRAME"
+  | "EXCHANGE_VERIFICATION_FAILED";
+
+export class HdkError extends Error {
+  readonly code: HdkErrorCode;
+  readonly path: string | undefined;
+
+  constructor(code: HdkErrorCode, message: string, path?: string, options?: ErrorOptions) {
+    super(path ? `${message} at ${path}` : message, options);
+    this.name = new.target.name;
+    this.code = code;
+    this.path = path;
+  }
+}
+
+export class HdkWireError extends HdkError {}
+
+export class HdkOpeningError extends HdkError {}
+
+export class HdkRecoveryError extends HdkError {}
+
+export class HdkExchangeError extends HdkError {}

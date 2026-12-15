@@ -1,0 +1,85 @@
+{
+  "checked_in_each_profile": {
+    "canonical_witnesses_accepted": 4,
+    "confirmed_payout_sats": [
+      4000000,
+      7990000
+    ],
+    "mature_timeout_accepted": true,
+    "openings_per_row_with_two_matches_per_bit": {
+      "complete_rows_0": [
+        7,
+        7,
+        8
+      ],
+      "complete_rows_1": [
+        11,
+        5,
+        6
+      ]
+    },
+    "partial_third_row": {
+      "identify_spend": false,
+      "testmempoolaccept": true
+    },
+    "prior_exit_accepted_before_topup": true,
+    "rejections": {
+      "borrower_approval": "mempool-script-verify-flag-failed (Invalid SHRINCS signature)",
+      "complete_rows_0": "mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+      "complete_rows_1": "mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+      "joint_path": "mempool-script-verify-flag-failed (Witness program hash mismatch)",
+      "lender_approval": "mempool-script-verify-flag-failed (Invalid SHRINCS signature)",
+      "numeric_path": "mempool-script-verify-flag-failed (Witness program hash mismatch)",
+      "one_sat_to_change": "mempool-script-verify-flag-failed (Invalid SHRINCS signature)",
+      "predecessor_after_topup": "missing-inputs",
+      "timeout_after_exit": "missing-inputs",
+      "timeout_early": "non-final",
+      "wallet_signature": "mempool-script-verify-flag-failed (Invalid SHRINCS signature)"
+    },
+    "restored_exit": {
+      "first": 20000,
+      "kind": "numeric",
+      "last": 20031,
+      "oracles": [
+        0,
+        2
+      ],
+      "prefix": "01001110001"
+    },
+    "restored_funding_verified": [
+      "lock",
+      "topup"
+    ],
+    "restored_splice_input": 1
+  },
+  "mined": {
+    "hashcover": {
+      "exit": {
+        "vbytes": 995,
+        "weight": 3979
+      },
+      "lock": {
+        "vbytes": 1605,
+        "weight": 6417
+      },
+      "topup": {
+        "vbytes": 4603,
+        "weight": 18409
+      }
+    },
+    "typed": {
+      "exit": {
+        "vbytes": 996,
+        "weight": 3981
+      },
+      "lock": {
+        "vbytes": 1605,
+        "weight": 6418
+      },
+      "topup": {
+        "vbytes": 4603,
+        "weight": 18412
+      }
+    }
+  }
+}

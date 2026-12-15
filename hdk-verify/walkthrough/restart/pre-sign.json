@@ -1,0 +1,56 @@
+{
+  "oracleKeys": [
+    "7040df9f2629cd96687c6c0ab9f751086da0a0ae4853d49af957dacac84605638ecd6cbc669089e42206d7558f3fec53"
+  ],
+  "threshold": 1,
+  "eventId": "508112074f0541969e3b1c1d119a0cf263435fd3b4e5938fd1068ca0bf8ed138",
+  "lockedSats": "100000",
+  "exitFeeSats": "1000",
+  "profile": "typed",
+  "bits": null,
+  "parties": {
+    "borrower": {
+      "exits": "5d03291a2106b319d4ef7abb72df28b79f87d1a8a512087ed979678290cfb0734d85e31fed8768d9f531c50351d82284",
+      "joint": "67dc5aa0f43d21740051eb7eff239a50c08acfe2a814765a98fe6f0f735f7c191c46258df2368fd688e738035aa002e7"
+    },
+    "lender": {
+      "exits": "547e5a19d56391b76be846de09f4fce22d928c7b7c211477282c3da1bb7430319005bd8a5c6e017c48646d5e4c26c5bc",
+      "joint": "7a6d2e0186fbd7111f31f88099b9119d5fe0c277b54da646357a115018d07f97a693d95a4e0b266aff3c7c50e4576c7b"
+    }
+  },
+  "funding": {
+    "inputs": [
+      {
+        "outpoint": "0909090909090909090909090909090909090909090909090909090909090909:0",
+        "sats": "100500",
+        "script": "00140303030303030303030303030303030303030303"
+      }
+    ],
+    "change": [],
+    "feeSats": "500"
+  },
+  "exits": [
+    {
+      "kind": "outcome",
+      "label": "default",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "99000",
+          "script": "00140202020202020202020202020202020202020202"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "paid",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "99000",
+          "script": "00140101010101010101010101010101010101010101"
+        }
+      ]
+    }
+  ]
+}

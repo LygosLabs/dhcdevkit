@@ -1,0 +1,31 @@
+Joint spend recovery on both profiles, default run
+typed observer retained joint spend across restart and checkpoint, no inferred payout
+typed mutual close: 3079 vB, 6000000 / 3990000 sats, no oracle decision
+hash-cover observer retained joint spend across restart and checkpoint, no inferred payout
+hash-cover mutual close: 3079 vB, 6000000 / 3990000 sats, no oracle decision
+Mined 24 initial locks, two simple rolls, a fixed top-up, eighteen PSBT splices, four sponsor children, two mutual closes and 22 pre-signed settlements.
+Tests successful
+
+Large menu checks on both profiles, HDK_SCALE=1
+Portable settlement matched typed stateful repay (48086 archive bytes)
+Portable settlement matched hashcover stateful liquidate-10 (48091 archive bytes)
+Portable settlement matched typed mixed liquidate-02 (182790 archive bytes)
+Portable settlement matched hashcover stateful liquidate-07-85 (161432 archive bytes)
+Portable settlement matched typed stateful liquidate-09-100 (161379 archive bytes)
+Portable settlement matched hashcover stateless cancel (317482 archive bytes)
+Portable settlement matched typed stateful timeout (48088 archive bytes)
+Portable settlement matched hashcover stateful repay (48314 archive bytes)
+typed stateful: 204 recipients, 1022 signed exits, 3203851 archive bytes
+Portable settlement matched typed stateful liquidate-204-85 (3203851 archive bytes)
+hashcover stateful: 204 recipients, 1022 signed exits, 3203848 archive bytes
+Portable settlement matched hashcover stateful liquidate-204-85 (3203848 archive bytes)
+typed mixed: 62 recipients, 312 signed exits, 4148984 archive bytes
+Portable settlement matched typed mixed liquidate-62-85 (4148984 archive bytes)
+hashcover mixed: 62 recipients, 312 signed exits, 4148903 archive bytes
+Portable settlement matched hashcover mixed liquidate-62-85 (4148903 archive bytes)
+typed stateless: 35 recipients, 177 signed exits, 4164473 archive bytes
+Portable settlement matched typed stateless liquidate-35-85 (4164473 archive bytes)
+hashcover stateless: 35 recipients, 177 signed exits, 4164592 archive bytes
+Portable settlement matched hashcover stateless liquidate-35-85 (4164592 archive bytes)
+Mined 30 initial locks, two simple rolls, a fixed top-up, eighteen PSBT splices, four sponsor children, two mutual closes and 28 pre-signed settlements.
+Tests successful

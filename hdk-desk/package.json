@@ -1,0 +1,19 @@
+{
+  "name": "hdk-recovery-desk",
+  "version": "0.2.0-alpha.3",
+  "description": "Offline, single-file SHRINCSnet regtest settlement review",
+  "type": "module",
+  "private": true,
+  "engines": {"node": ">=22"},
+  "packageManager": "pnpm@10.26.0",
+  "scripts": {
+    "samples": "node build-samples.mjs",
+    "build": "node build.mjs",
+    "test": "node --test test.mjs"
+  },
+  "devDependencies": {
+    "domino": "2.1.8",
+    "esbuild": "0.28.2"
+  },
+  "pnpm": {"onlyBuiltDependencies": ["esbuild"]}
+}

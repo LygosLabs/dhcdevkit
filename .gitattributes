@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.hdk binary
+*.hdkx binary
+*.ack binary
+*.hdkc binary
+*.hdkr binary
+*.psbt binary

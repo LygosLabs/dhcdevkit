@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HDK · Loan measurements</title>
+<style>
+:root {
+  color-scheme:light dark;
+  --text:var(--foreground,CanvasText);
+  --quiet:color-mix(in srgb,var(--muted-foreground, CanvasText) 78%,var(--text));
+  --line:var(--border, color-mix(in srgb, CanvasText 19%, Canvas));
+  --surface:var(--secondary, color-mix(in srgb, CanvasText 6%, Canvas));
+  --round:var(--radius,10px);
+}
+*{box-sizing:border-box}
+body{margin:0;color:var(--text);font:14px/1.43 var(--font-sans,system-ui,sans-serif);font-variant-numeric:tabular-nums}
+main{max-width:840px;margin:0 auto}
+h2,h3,p{margin:0}
+h2{font-size:19px;letter-spacing:-.03em;line-height:1.27}
+p{color:var(--quiet);font-size:12px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:14px}
+.head small{font:11px var(--font-mono,monospace);text-transform:uppercase;letter-spacing:.05em;color:var(--quiet)}
+#operation{grid-column:2/-1}
+form{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:12px;margin:0 0 16px}
+label, .small{color:var(--quiet);font-size:12px;font-weight:500}
+input,select,button{font:inherit;color:var(--text);min-width:0}
+input,select{display:block;width:100%;font-size:13px;height:35px;border:1px solid var(--line);border-radius:calc(var(--round)*.68);padding:0 8px;background:transparent;margin-top:4px}
+option{background:var(--popover,Canvas)}
+button{cursor:pointer;font-size:12px;font-weight:550;background:transparent;border:0;padding:7px;border-radius:calc(var(--round)*.66);color:var(--quiet)}
+button[aria-pressed=true]{box-shadow:0 1px 3px var(--line);background:var(--card,Canvas);color:var(--text)}
+button:hover{color:var(--text)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--ring,Highlight);outline-offset:2px}
+.switch{display:flex;gap:3px;background:var(--surface);border-radius:var(--round);padding:3px;margin:14px 0}
+.switch button{flex:1}
+.chart{display:grid;gap:14px;min-height:156px;align-content:center;margin-bottom:10px}
+.row,.barlabel{display:flex;gap:8px;justify-content:space-between;align-items:baseline}
+.row{flex-direction:column;width:100%;gap:5px}
+.barlabel{width:100%;font-size:13px;line-height:20px}
+.barlabel span{color:var(--quiet);text-align:right;margin-left:auto;font-size:12px}
+.barlabel strong{min-width:67px;text-align:right;font-size:14px;font-weight:650}
+.track{width:100%;height:10px;border-radius:3px;background:var(--surface);overflow:hidden}
+.bar{height:10px;border-radius:3px;width:0;transition:width .22s ease}
+.row:nth-child(1) .bar{background:var(--chart-2,teal)}
+.row:nth-child(2) .bar{background:var(--chart-1,royalblue)}
+.row:nth-child(3) .bar{background:var(--chart-4,darkorange)}
+.row:nth-child(4) .bar{background:var(--chart-5,slateblue)}
+.note{color:var(--quiet);font-size:12px;margin-top:5px;min-height:34px}
+.bottom{display:grid;border-top:1px solid var(--line);grid-template-columns:1fr 1fr;gap:16px;margin-top:14px;padding-top:12px}
+.bottom p{margin-top:4px}
+h3{font-size:13px}
+.money{display:flex;gap:10px}
+.money label{flex:1;min-width:0}
+.fixed{display:grid;grid-template-columns:1fr auto auto;column-gap:12px;row-gap:3px;font-size:12px;margin-top:5px}
+.fixed span:nth-child(3n+2){color:var(--quiet);text-align:right}
+.fixed b{text-align:right;font-weight:600}
+#warning{color:var(--destructive,Crimson);font-size:12px;margin-top:6px}
+footer{font-size:11px;color:var(--quiet);margin-top:12px}
+@media(max-width:515px){
+ .head{margin-bottom:12px}
+ h2{font-size:17px}
+ .head small{font-size:10px}
+ form{grid-template-columns:1fr 1fr;gap:9px}
+ form #operation{grid-column:1/-1}
+ form #settlement{grid-column:span 2}
+ .switch{display:grid;grid-template-columns:1fr 1fr}
+ .barlabel{font-size:12px;gap:4px}
+ .barlabel strong{font-size:13px;min-width:55px}
+ .barlabel span{font-size:11px}
+ .bottom{grid-template-columns:1fr;gap:12px}
+ .switch button{padding:6px 3px}
+}
+@media(prefers-reduced-motion:reduce){.bar{transition:none}}
+</style>
+<main>
+  <div class="head"><h2>HDK loan costs</h2><small>Regtest · Alpha 3</small></div>
+  <form id="choice">
+    <label>Script profile<select id="profile"><option value="hashcover">HashCover</option><option value="typed">Typed P2MR</option></select></label>
+    <label id="signed">Signed menu<select id="menu"><option value="52">52 exits</option><option value="13">13 exits</option></select></label>
+    <label id="settlement">Settlement<select id="outcome" aria-label="Settlement"></select></label>
+    <label id="operation" hidden>Transaction
+      <select id="job"><option value="renewal">Renew loan</option><option value="sponsored">Renew loan with a fee sponsor</option><option value="lock">Lock collateral</option><option value="add">Add collateral · short wallet signature</option><option value="add-long-wallet">Add collateral · stateless wallet signature</option><option value="close">Mutual close</option></select>
+    </label>
+  </form>
+  <p id="description"></p>
+  <div class="switch" role="group" aria-label="Measurement">
+    <button type="button" data-view="fees" aria-pressed="true">Exit fee</button>
+    <button type="button" data-view="joint" aria-pressed="false">Lock &amp; update</button>
+    <button type="button" data-view="storage" aria-pressed="false">Backup size</button>
+    <button type="button" data-view="timing" aria-pressed="false">Setup time</button>
+  </div>
+  <div id="chart" class="chart" aria-live="polite"></div>
+  <div id="note" class="note"></div>
+  <div class="bottom">
+    <div>
+      <h3>Fee assumptions</h3>
+      <div class="money">
+        <label>sat/vB<input id="rate" inputmode="decimal" value="5" maxlength="12"></label>
+        <label>USD per BTC<input id="price" inputmode="decimal" value="100000" maxlength="14"></label>
+      </div>
+      <div id="warning" role="alert"></div>
+      <p>Illustrative prices. A pre-signed fee stays fixed. Budget separately for a sponsor if needed.</p>
+    </div>
+    <div>
+      <h3>Other measured actions</h3>
+      <div class="fixed" id="actions"></div>
+      <p>Separate fixtures with stateless wallet or joint signatures. Sponsored actions include the fee child.</p>
+    </div>
+  </div>
+  <footer>Synthetic loans · No live prices or network requests · Mixed exits use a stateless borrower and a stateful lender.</footer>
+</main>
+<script>
+"use strict";
+const data = /* MENU_DATA */[];
+const el = id => document.getElementById(id);
+const fmt = number => number.toLocaleString("en-US");
+const labels = {stateful:"Both stateful",mixed:"Mixed",stateless:"Both stateless"};
+const actions = /* ACTION_DATA */[];
+const joint = /* JOINT_DATA */{};
+const packages = /* SPONSOR_DATA */{};
+const cents = n => "$"+fmt(n/100n)+"."+String(n%100n).padStart(2,"0");
+function parse(value,digits) {
+  const [a,b=""] = value.trim().split(".");
+  if(!/^\d+(?:\.\d*)?$/.test(value.trim()) || b.length>digits) return 0n;
+  return BigInt(a+b.padEnd(digits,"0"));
+}
+function setMenu() {
+  const lots = el("menu").value === "52";
+  const choices = [["liquidate-10"+(lots?"-85":""),"Liquidate 85%"], ["repay","Repay"],["cancel","Cancel"]];
+  if(lots) for(const lot of [55,70,95,100]) choices.push(["liquidate-10-"+lot,"Liquidate "+lot+"%"]);
+  else choices.push(["timeout","Timed refund"]);
+  const old = el("outcome").value;
+  el("outcome").replaceChildren(...choices.map(([value,title])=>new Option(title,value)));
+  if(choices.some(([value])=>value===old)) el("outcome").value=old;
+  el("description").textContent = lots ?
+    "10 liquidators × 5 amounts, plus repayment and cancellation. Liquidations use recipient 10." :
+    "10 liquidators × 1 amount, plus repayment, cancellation and a timed refund. Liquidations use recipient 10.";
+}
+function node(tag,label,cls) {
+  const n = document.createElement(tag);
+  if(cls) n.className=cls;
+  if(label!=null)n.textContent=label;
+  return n;
+}
+function draw() {
+  const view=document.querySelector("[aria-pressed=true]").dataset.view;
+  const rate=parse(el("rate").value,3), price=parse(el("price").value,2);
+  const valid=rate>0n&&price>0n;
+  el("warning").textContent=valid?"":"Enter positive amounts with up to 3 rate decimals and 2 price decimals.";
+  const fee=vbytes=>(BigInt(vbytes)*rate+999n)/1000n;
+  const cost=vbytes=>valid?cents((fee(vbytes)*price+50000000n)/100000000n):"—";
+  const count=Number(el("menu").value), profile=el("profile").value;
+  const selected=el("outcome").value;
+  const chart=el("chart"); chart.replaceChildren();
+  const compare=view==="joint", job=el("job").value;
+  el("signed").hidden=el("settlement").hidden=compare;
+  el("operation").hidden=!compare;
+  const priceRow=(name,v)=>[name,v,fmt(v)+" vB"+(valid?" · "+fmt(fee(v))+" sats":""),cost(v)];
+  const series=profile==="typed"?"typed":"hash-cover";
+  const packageQuote=compare && job==="sponsored";
+  const parties=packageQuote?["Short + short","Short + full","Full + short","Full + full"]:job==="lock"?["Short","Stateless"]:["Both short","One short","Both stateless"];
+  const measurements=compare ?
+    (packageQuote?packages[series]:joint[series][job]).map((v,i)=>priceRow(parties[i],v)) :
+    Object.entries(labels).map(([mode,name])=>{
+    const group=data.find(d=>d.mode===mode && d.exits===count);
+    const current=group[profile], v=current.vbytes[selected];
+    if(view==="fees") return priceRow(name,v);
+    if(view==="storage") return [name,current.frame_bytes,fmt(current.frame_bytes)+" bytes",(current.frame_bytes/1024).toFixed(1)+" KiB"];
+    return [name,group.eight_workers_us,(group.one_worker_us/1e6).toFixed(2)+" s at 1 worker",(group.eight_workers_us/1e6).toFixed(2)+" s"];
+  });
+  const max=Math.max(...measurements.map(row=>row[1]));
+  for(const [name,value,caption,amount] of measurements) {
+    const row=node("div",null,"row"), track=node("div",null,"track"), bar=node("div",null,"bar");
+    const txt=node("div",null,"barlabel");
+    txt.append(node("b",name),node("span",caption),node("strong",amount));
+    bar.style.width=String(100*value/max)+"%"; track.append(bar); row.append(txt,track);chart.append(row);
+  }
+  el("note").textContent=({
+    joint:packageQuote?"The first term covers both loan signatures. The second is the sponsor’s signature. Full means stateless. The fee covers parent and child together, including the parent’s 1 sat.":job==="lock"?"One wallet input with change. Short signing uses one position in a fresh key. The ordinary SDK signer uses stateless signatures.":"Bars compare the two joint approvals on the same body. A short signature uses one fresh position. Revised approvals use stateless signing.",
+    fees:(selected==="timeout"?"The measured deadline uses two script bytes. ":"")+"Bar length shows transaction size. Fees use the selected rate, rounded up to whole sats. The dollar estimate excludes service fees.",
+    storage:"Bars show the lower median size of one complete signed archive. Keep a separate copy per party, plus any approvals needed for updates.",
+    timing:"Bars show the median end-to-end demo with up to 8 workers. The comparison uses 1 worker. Three local runs per mode, typed P2MR only."
+  })[view];
+  if (compare) el("description").textContent=packageQuote?
+    "Renewal + CPFP child · No wallet change. A separate sponsor spends the agreed 240 sat anchor.":
+    "12 exits · One short signature per fresh wallet or joint key. A restored key signs statelessly.";
+  el("outcome").disabled=view!=="fees";
+  el("profile").disabled=view==="timing";
+  el("actions").replaceChildren(...actions.flatMap(([name,v])=>[node("span",name),node("span",fmt(v)+" vB"),node("b",cost(v))]));
+}
+if (data.length) {
+  setMenu();
+  el("menu").addEventListener("change",()=>{setMenu();draw()});
+  for(const id of ["outcome","profile","job","rate","price"]) el(id).addEventListener("input",draw);
+  for(const btn of document.querySelectorAll("button")) btn.addEventListener("click",()=>{
+    for(const item of document.querySelectorAll("button")) item.setAttribute("aria-pressed",String(item===btn));
+    setMenu(); draw();
+  });
+  draw();
+} else {
+  document.querySelector("main").textContent="Build the calculator with python3 -B tools/measurements.py --html loan-lab.html";
+}
+</script>
+</html>

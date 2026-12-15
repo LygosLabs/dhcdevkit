@@ -1,0 +1,39 @@
+{
+  "name": "hdk-wasm",
+  "version": "0.2.0-alpha.3",
+  "private": true,
+  "description": "Portable offline WebAssembly cryptographic verifier for HDK v1 frames (experimental SHRINCSnet regtest only)",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "browser": "./dist/browser.js",
+      "node": "./dist/node.js",
+      "default": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js"
+    },
+    "./wasm": "./dist/wasm/hdk_wasm_bg.wasm"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "bash ./scripts/build.sh",
+    "test": "node --test test/*.test.mjs",
+    "clean": "rm -rf dist target target-tools"
+  }
+}
