@@ -36,3 +36,36 @@ The [runner](upgrade.py) uses one isolated node with both experimental rules act
 The 28 cases combine Typed and HashCover with two funding plans and seven possible histories. Sixteen settle repayment, liquidation, default or refund on the DHC. Twelve exercise an ordinary competing old CET or refund, including a branch switch after opening disclosure. The node checks a timed successor before its deadline, at equal median time past and one second later. Each named exit is also rebuilt from a single-recipient claim. DHC Verify checks both signatures on the previous 2-of-2 input and any extra wallet input. The [portable check](upgrade-check.mjs) compares both client libraries with the Rust settlement. The runner writes a fresh local report to `examples/ddk/target/upgrade-results.json`.
 
 In the measured run the old output occupied index 1. Spending it alone used 149 vB. Adding the 1,162 sat wallet input used 217 vB. Both plans preserved the 100,000 sat net payouts above. These sizes describe the synthetic fixtures. Quote the actual PSBT before authorizing a different move.
+
+## Replay the public upgrade
+
+This loan used fresh keys and faucet coins on the public SHRINCSnet custom signet. Both parties authorized the move with their original DLC funding keys. The original oracle signed the announcement at setup and never issued an attestation. The successor used a fresh hash oracle and Typed SHRINCS signatures.
+
+| Block | Transaction | What to inspect | Fee in sats | vB |
+| --- | --- | --- | ---: | ---: |
+| 4125 | [DLC funding](https://mempool.shrincsnet.com/tx/600b192fd88a14366f2186b89f94c4d915447daedcafb72ccba5e1556b107d08) | Output 1 locks 102,028 sats in a 2-of-2 P2WSH script | 1,836 | 153 |
+| 4126 | [Cooperative upgrade](https://mempool.shrincsnet.com/tx/aa3fdef09c10c172a99112495e228ddede540c20e97b6bff36ec9dab45ae3305) | The only input spends that output. Output 0 locks 101,000 sats in P2MR | 1,028 | 149 |
+| 4127 | [DHC repayment](https://mempool.shrincsnet.com/tx/9e88e0596517f68d6f697a59b8e059217db0c22209b4e4e43a9e71a088090e27) | The witness supplies the opening for `repaid`. The borrower receives 100,000 sats | 1,000 | 437 |
+
+The DLC’s 2,028-sat closing reserve covered both the upgrade and settlement fees. The borrower kept the full agreed payout. The outcome locktime was `1797372950` and the refund locktime was `1797460343` in both contracts.
+
+From the repository root, run the [offline replay](tests/signet_upgrade.rs). It needs no node, wallet or signing keys.
+
+```sh
+cargo test --locked --manifest-path examples/ddk/Cargo.toml --test signet_upgrade -- --nocapture
+```
+
+DDK verifies the original Offer, Accept and Sign exchange and reconstructs the funding transaction. HDK checks the signed archive, both backup acknowledgments and both signatures on the upgrade. The replay compares the ordered outputs and locktimes for repayment, liquidation, default and refund. It reconstructs the exact mined repayment from both the full archive and a single-outcome claim.
+
+You can also run [DHC Verify](../../dhc-verify/README.md) after building the clients. This checks the DHC against the saved policy and the original funding transaction. Use the Rust replay above to compare the original DLC messages and all alternative payouts.
+
+```sh
+cd examples/ddk/fixtures/signet-upgrade
+node ../../../../dhc-verify/dist/dhc-verify.mjs --policy policy.json --require-terms --require-backups \
+  --dlc-funding dlc.hex --funding upgrade.hex --receipt receipt.json --exit repayment.hex \
+  archive.hdk borrower.ack lender.ack
+```
+
+The [public fixture](fixtures/signet-upgrade) includes the simulated parties’ signed messages and policy so readers can inspect the off-chain terms. In a real agreement, keep those records private and obtain approval pins independently. Offline replay checks internal consistency. It cannot establish block inclusion or oracle truth.
+
+The exercise used a separate signet harness that checked the SHRINCSnet challenge on a dedicated node. The DLC transcript uses the signet genesis hash, which other signets share. The DHC retains the SDK’s experimental domain strings. The standard DDK import adapter still accepts only regtest.

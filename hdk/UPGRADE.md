@@ -2,7 +2,7 @@
 
 A borrower and lender can spend their existing DLC collateral directly into one new DHC output. **Both original funding keys sign the move. The old oracle can be offline.** There is no intermediate payment, return of principal or second deposit of the same collateral.
 
-This guide assumes a future deployment on the **same chain**, well after the consensus rules for the chosen output and signature profile are active. Today the implementation accepts experimental SHRINCSnet regtest fixtures only. Never send live collateral to the example scripts. Mainnet coins cannot move into a regtest contract.
+This guide assumes a future deployment on the **same chain**, well after the consensus rules for the chosen output and signature profile are active. The SDK’s DDK adapter accepts only regtest. A separate [public SHRINCSnet signet replay](../examples/ddk/README.md#replay-the-public-upgrade) shows a completed move with test coins. Never send live collateral to the example scripts. Mainnet coins cannot move into a regtest contract.
 
 ## Who agrees to what?
 

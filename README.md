@@ -16,7 +16,19 @@ A unilateral oracle spend reveals the opening. Someone with the public announcem
 
 ## See it on-chain
 
-One [funding transaction in block 2296](https://mempool.shrincsnet.com/tx/0206a418ffc48bfbbdd97f85308da3e6264bf5e82a1941fd0b89ac2a6f85b06f) locked 55,000 sats for each of 17 loans on the public SHRINCSnet custom signet. Follow two of those outputs through the next two blocks. The transactions used test coins, and the loan events were simulated.
+These transactions used test coins on the public SHRINCSnet custom signet. The loan events were simulated.
+
+### DLC to DHC upgrade
+
+[Fund a DLC](https://mempool.shrincsnet.com/tx/600b192fd88a14366f2186b89f94c4d915447daedcafb72ccba5e1556b107d08) → [Upgrade to a DHC](https://mempool.shrincsnet.com/tx/aa3fdef09c10c172a99112495e228ddede540c20e97b6bff36ec9dab45ae3305) → [Release collateral on repayment](https://mempool.shrincsnet.com/tx/9e88e0596517f68d6f697a59b8e059217db0c22209b4e4e43a9e71a088090e27)
+
+The borrower and lender spent the DLC’s 102,028-sat output directly into a 101,000-sat DHC. Their two signatures were enough for the move. They needed no extra deposit or attestation from the original oracle. The new contract preserved the payouts and Unix locktimes for all three outcomes and the refund. Once the new oracle published the opening for `repaid`, the settlement returned 100,000 sats to the borrower.
+
+[Replay the upgrade](examples/ddk/README.md#replay-the-public-upgrade) to check the signed agreements and reproduce the mined repayment.
+
+### Top-up and rollover
+
+One [funding transaction in block 2296](https://mempool.shrincsnet.com/tx/0206a418ffc48bfbbdd97f85308da3e6264bf5e82a1941fd0b89ac2a6f85b06f) locked 55,000 sats for each of 17 loans in one batch. Follow two of those outputs through the next two blocks.
 
 | Funding output | Block 2297 | Block 2298 |
 | --- | --- | --- |
@@ -25,7 +37,7 @@ One [funding transaction in block 2296](https://mempool.shrincsnet.com/tx/0206a4
 
 Compare three more liquidations using [Typed SHRINCS](https://mempool.shrincsnet.com/tx/79e46b944ead1e89e2104f284e7219de5e00652a7be66ed827308c6772c00a8d), [HashCover](https://mempool.shrincsnet.com/tx/d372806853d1c98627854bdebc25f7785edf59010933b9cd18411ea6e2f47e81) and [hybrid signatures](https://mempool.shrincsnet.com/tx/70542989a75cf833497e4d862985c3dffabf1a93ccc6883b5c1453ffd5ff20fa).
 
-You can replay [all eight raw transactions](hdk/fixtures/mined-transactions.json) offline. The [replay check](hdk/evidence/replay.txt) verifies Merkle paths and signatures. It does not check block inclusion.
+You can replay [the eight transactions from this batch](hdk/fixtures/mined-transactions.json) offline. The [replay check](hdk/evidence/replay.txt) verifies Merkle paths and signatures. It does not check block inclusion.
 
 ```sh
 cargo run --locked --manifest-path hdk/Cargo.toml --bin hdk -- replay

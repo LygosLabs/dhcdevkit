@@ -1,0 +1,136 @@
+[
+  {
+    "protocolVersion": 1,
+    "contractFlags": 0,
+    "chainHash": "f61eee3b63a380a477a063af32b2bbc97c9ff9f01f2c4225e973988108000000",
+    "temporaryContractId": "4a6b0b5cf3f043ea252d290542153b9096d524149a49eb9449b0a2e7eaec6fcf",
+    "contractInfo": {
+      "singleContractInfo": {
+        "totalCollateral": 100000,
+        "contractInfo": {
+          "contractDescriptor": {
+            "enumeratedContractDescriptor": {
+              "payouts": [
+                {
+                  "outcome": "repaid",
+                  "offerPayout": 100000
+                },
+                {
+                  "outcome": "liquidated",
+                  "offerPayout": 40000
+                },
+                {
+                  "outcome": "default",
+                  "offerPayout": 0
+                }
+              ]
+            }
+          },
+          "oracleInfo": {
+            "single": {
+              "oracleAnnouncement": {
+                "announcementSignature": "3c451fb9d8a9af20cce5e0886a239fea6b10356312abb7643561da230402cc4bd5b59311f0b48e8159374c60fef092a75158417bff295b138675bcb034ba756d",
+                "oraclePublicKey": "bf677ed9234f53cc853bd754f40ea421c2c4c484b5bd6d4e277684d1c1d5c22b",
+                "oracleEvent": {
+                  "oracleNonces": [
+                    "73e4818df79cb07db63c097909fd136a214e21bef2ca4fc2d30c2330d4af66d0"
+                  ],
+                  "eventMaturityEpoch": 1797373943,
+                  "eventDescriptor": {
+                    "enumEvent": {
+                      "outcomes": [
+                        "repaid",
+                        "liquidated",
+                        "default"
+                      ]
+                    }
+                  },
+                  "eventId": "d0447d5646172c28082a86b8086b2c2f7842c81b6bc73ff533d3b257fcaec188"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "fundingPubkey": "038e25f61b83b2be92b3a8cdef14d15f3109b1ec92edf6f8bcb1848e3d9572cfd5",
+    "payoutSpk": "001485694b84d911219ca69414254633c327ee6cfa8b",
+    "payoutSerialId": 100,
+    "offerCollateral": 100000,
+    "fundingInputs": [
+      {
+        "inputSerialId": 10,
+        "prevTx": "0200000000010191cec3166f66a442709f57756d7495d0d921dcdb2d97e059f42a725b6c55bf140000000000fdffffff0283a7032a01000000160014884d8f8cec96fe28066e9538b645c8e23c3bc5fff049020000000000160014844aa9be924b6cd805fa51a1cf7a3c840a5c3a0b0247304402206be1eeacdb0a58b99db5f39a5bf2a90ef9412b22350ad3b8850f92f48c10cf3702201e7445b667d5b8cc867d3505ea3cd44641b2aeb02ef4fb58937b5209eefdf16e01210384918abd983fa7c6c6e8bdd179d629df6a096e063a2adec087fc7e046e4561441c100000",
+        "prevTxVout": 1,
+        "sequence": 4294967293,
+        "maxWitnessLen": 108,
+        "redeemScript": "",
+        "dlcInput": null
+      }
+    ],
+    "changeSpk": "001493a0929a897ba09bc62ac05a29ce07c31d1362b1",
+    "changeSerialId": 101,
+    "fundOutputSerialId": 102,
+    "feeRatePerVb": 12,
+    "cetLocktime": 1797372950,
+    "refundLocktime": 1797460343
+  },
+  {
+    "protocolVersion": 1,
+    "temporaryContractId": "4a6b0b5cf3f043ea252d290542153b9096d524149a49eb9449b0a2e7eaec6fcf",
+    "acceptCollateral": 0,
+    "fundingPubkey": "03de8e428094c0fd2b3e99f791da47050dda1c69a7d1bbde9dbb447c870ebbc2b6",
+    "payoutSpk": "00140b0c3ba5b2e5ac9f005237984f9bcd4a36d880b5",
+    "payoutSerialId": 200,
+    "fundingInputs": [],
+    "changeSpk": "00140b0c3ba5b2e5ac9f005237984f9bcd4a36d880b5",
+    "changeSerialId": 201,
+    "cetAdaptorSignatures": {
+      "ecdsaAdaptorSignatures": [
+        {
+          "signature": "025f730eeac508207dfe56866c133ed1ea29a243874b9147966c236e48f28138c0037e83cf3608b0e77189ad06e372e3f9094a1ef7474bd4f22a7c41dfb14246d2518d25c883a1da3bf60c7e1154d40e4651c5308cb4381228cef917d3900e854e8f278cbcc3ae095c82e1b1a460210e89ca1d1ccfa2b7027be8d530072edf123b5309fcf9f7b86a6b1a4343170784d35423dc12bc39eb06da6e07a74b772b05ed4e"
+        },
+        {
+          "signature": "02adc8705c04bf3a5f8a2d807641d6b8c457728c592ad8df5849d4f3bcf49de368035510e0057567aeb7829dc3db4fb8fa4f8a436e2658f35bd6909b6c6a70500ff65fee4df76ee19097130e4aabc2cdacadd0d5cb51401cba746fd504012d5be01c66089e9a040d99910d34d4edd74441efc24fb7c93734fbacefce3e645839afed7d0906c92b6160dd03f823be34246c3c90d3106352562b87dac7c4ea5ddddde8"
+        },
+        {
+          "signature": "02bf1192446e87143e1bdb3f4cc9f0133a78ba06ddd0b0589633fb0455a353b7af032e08fe99100b655d8baaaf1fff8591c1826d25a9301e121fffe4f306b52b2dc3bff99a2fd80037421780e510579faab49a9676fd8a5e18aed8427aa42e788c8b328ad56f3ae1741b7e372eb8e70d5b54904289591512d246f1dfb751e6ce9b358d123d42ca29feada8507f9d8b436753409d33f5120e4702a32cf1ae095a0dba"
+        }
+      ]
+    },
+    "refundSignature": "304402205da1c2537bfbf0d6298b92d71295354c4ada0512a9b2526a1889b30c1e95c4ad0220345a451b915c86f56da346b69a3ed9598baadcfe0b41fe14e5afa34c7c87b582",
+    "negotiationFields": null
+  },
+  {
+    "protocolVersion": 1,
+    "contractId": "2a6012732b7a57dc4a0cafbddd81ff49839159ba46e65cb8821543b281fc12c6",
+    "cetAdaptorSignatures": {
+      "ecdsaAdaptorSignatures": [
+        {
+          "signature": "02a9a0a2a237b938df70a946a419ea75fc1120a24616078adcef29008f9a1e3d4703f7e9df29f7afa147eae2bb249ef9cb931fabaf592910d2dc8a31ef06db8c16ce510b623e8d8f8c1f520cfd8a1c2bc9c990c9986a5b08d509084e24e8d7f560220ff348c6e837ba7cee456957d3857bb7950c864a5777291ff795ad0366775b07cf2cc1014c8630457c21f2a2649356dbb76cd29e512658753cb707ce2a5abacc"
+        },
+        {
+          "signature": "02e9c996054062e75cd226cfbbca73bb1c18b6d8e45c9dc7cb37339758cc3ae3ce02481c867e9f28361755cf5225315653dc539473bb9a5a7efabefd4919ed07d500621f2f1241cac323f3ac204d0e40938e26402dc86a28fc6ead6b8c6c7f2bbfbb30b613dc13fa426a0a75da6d9ccf4aa2e133e662243aa805eff2490873b7e9fc997e5069619fdc58afda3146b817973754a49522492862cc0a43eb96c1755fb8"
+        },
+        {
+          "signature": "0351bd065349471bbdb57105fef82dc1be545ae64954ab1731ea9054bf0ae1686e0254d347ccaedcdbccf997b76c4615ef5c6e0dfeaefca1b160729a8e932e5850263e6529be33ce4009f931b3af5c9b9c7e069e9776cbbf57d18670687c170e8e366ecfd3c17de3699113f9cb3278bb80318238608baa05156045f65158548a0b8c2fb1b253fe634d654ae13b44f35bb1de25a95da8df8dfe0d29e356c15ac5bfe0"
+        }
+      ]
+    },
+    "refundSignature": "3044022067f9c342f64a4a57c11f95394875fd612666b6aabbe587548099ca1df2b4f871022056ef414d1eefc8c1743935a4215b455515e0361b6fcdda58e750b0e88f421c89",
+    "fundingSignatures": {
+      "fundingSignatures": [
+        {
+          "witnessElements": [
+            {
+              "witness": "304402204563d2b9534ddfda65ca585c375658d8cc85b358390309da7e855c8d956ae676022026ff751709646764c34dc70cc5eadc2fe8241d22922092832fc4fae0fce8c79801"
+            },
+            {
+              "witness": "032b59fb93a90dbfdaf5e7041a24aa52b95e32651cf1fdc2d7fa7b1310e1790cab"
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

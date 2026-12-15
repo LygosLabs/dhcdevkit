@@ -1,0 +1,90 @@
+{
+  "oracleKeys": [
+    "edf79bb0e7c4140149902632ed4d6d89959dc177e4087aebadd070ae796ca713a45e229bb10ad8c8064f0012115779b7"
+  ],
+  "threshold": 1,
+  "eventId": "75c41efac09380419f21c4fc9db59a43d84848698cb950438ed0db7b8b9e3a45",
+  "lockedSats": "101000",
+  "exitFeeSats": "1000",
+  "offerId": "a4bc5aa22b48c1a2ed1dc8baa2bb469a5a87e83ea073d5ae446c591cec959c9c",
+  "profile": "typed",
+  "bits": null,
+  "parties": {
+    "borrower": {
+      "exits": "8f3966eeeda3ca1e84a4c91ff16b163fa351b0a38d118c8b0a6057d1b01fa663ec09dbbde0e5a3f0d77de37ddbc1c3fa",
+      "joint": "5aa3082aadfa0e1b643a4f889d9128058b8a735d0e3f87399ef4d430c3e8c5e53f93920e32d954ddd2ceaa5d34061165"
+    },
+    "lender": {
+      "exits": "b42afb6dac15d62d3a47ed22ecbe93404807c0178a709b0ea08dea2f765be5faa223bfe256102de51034195bc7720b85",
+      "joint": "f81e9a905c5948f7e32e244073e1994e7ef93ef956d15281b1bd23ef3ddd762e9df85cadc3cdba731be3fae23015cda4"
+    }
+  },
+  "dlc": {
+    "contract_id": "2a6012732b7a57dc4a0cafbddd81ff49839159ba46e65cb8821543b281fc12c6",
+    "keys": [
+      "038e25f61b83b2be92b3a8cdef14d15f3109b1ec92edf6f8bcb1848e3d9572cfd5",
+      "03de8e428094c0fd2b3e99f791da47050dda1c69a7d1bbde9dbb447c870ebbc2b6"
+    ]
+  },
+  "funding": {
+    "inputs": [
+      {
+        "outpoint": "600b192fd88a14366f2186b89f94c4d915447daedcafb72ccba5e1556b107d08:1",
+        "sats": "102028",
+        "script": "0020c7e162f3074c5a479cd98082881787df95fc91474c96876ee3f90d27a515487b"
+      }
+    ],
+    "change": [],
+    "feeSats": "1028"
+  },
+  "exits": [
+    {
+      "kind": "outcome",
+      "label": "default",
+      "lockTime": 1797372950,
+      "outputs": [
+        {
+          "sats": "100000",
+          "script": "00140b0c3ba5b2e5ac9f005237984f9bcd4a36d880b5"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "liquidated",
+      "lockTime": 1797372950,
+      "outputs": [
+        {
+          "sats": "40000",
+          "script": "001485694b84d911219ca69414254633c327ee6cfa8b"
+        },
+        {
+          "sats": "60000",
+          "script": "00140b0c3ba5b2e5ac9f005237984f9bcd4a36d880b5"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "repaid",
+      "lockTime": 1797372950,
+      "outputs": [
+        {
+          "sats": "100000",
+          "script": "001485694b84d911219ca69414254633c327ee6cfa8b"
+        }
+      ]
+    },
+    {
+      "kind": "timeout",
+      "label": null,
+      "lockTime": 1797460343,
+      "outputs": [
+        {
+          "sats": "100000",
+          "script": "001485694b84d911219ca69414254633c327ee6cfa8b"
+        }
+      ]
+    }
+  ]
+}
