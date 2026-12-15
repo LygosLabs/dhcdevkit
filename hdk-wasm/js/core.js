@@ -480,12 +480,12 @@ function buildClaimBoundary(opts) {
 }
 
 /**
- * @param {{ jointSpendSignatures: boolean; walletInputWitnesses: boolean; predecessorCoinAnchors: boolean }} opts
+ * @param {{ jointSpendSignatures: boolean; dlcFundingSignatures: boolean; walletInputWitnesses: boolean; predecessorCoinAnchors: boolean }} opts
  * @returns {import("./types.js").SignedFundingVerificationBoundary}
  */
 function buildSignedFundingBoundary(opts) {
   const notes = [
-    "Offline cryptographic verification only (experimental SHRINCSnet regtest); all joint predecessor and wallet input witnesses in the signed funding transaction were verified against the approved full funding plan.",
+    "Offline cryptographic verification only (experimental SHRINCSnet regtest); all DLC, joint predecessor and wallet input witnesses in the signed funding transaction were verified against the approved full funding plan.",
     "Predecessor contracts were matched against caller-supplied anchors only; the plan's wallet input amounts and scripts still require independent authentication against the Bitcoin chain.",
     "Does not verify Bitcoin chain inclusion, confirmation depth, unspent UTXO status, backup acknowledgments, timelock maturity, relay fee policy, or out-of-band key ownership.",
   ];
@@ -497,6 +497,7 @@ function buildSignedFundingBoundary(opts) {
       lenderExitSignatures: true,
       borrowerExitSignatures: true,
       jointSpendSignatures: opts.jointSpendSignatures,
+      dlcFundingSignatures: opts.dlcFundingSignatures,
       walletInputWitnesses: opts.walletInputWitnesses,
       fundingTxSignatures: true,
       p2mrTreeAndSighashes: true,
@@ -658,6 +659,9 @@ function mapVerifiedContract(raw, boundary) {
     exitCount: raw.exit_count,
     outcomeLabels: raw.outcome_labels,
     timeoutHeight: raw.timeout_height,
+    outcomeTime: raw.outcome_time,
+    refundTime: raw.refund_time,
+    dlc: raw.dlc,
     lenderSignatureCount: raw.lender_signature_count,
     borrowerSignatureCount: raw.borrower_signature_count,
     verificationBoundary: boundary,
@@ -740,6 +744,9 @@ export const syncVerifier = {
       exitCount: raw.exit_count,
       outcomeLabels: raw.outcome_labels,
       timeoutHeight: raw.timeout_height,
+      outcomeTime: raw.outcome_time,
+      refundTime: raw.refund_time,
+      dlc: raw.dlc,
       exits: raw.exits.map((/** @type {any} */ exit) => ({
         index: exit.index,
         kind: exit.kind,
@@ -783,6 +790,9 @@ export const syncVerifier = {
       exitCount: raw.exit_count,
       outcomeLabels: raw.outcome_labels,
       timeoutHeight: raw.timeout_height,
+      outcomeTime: raw.outcome_time,
+      refundTime: raw.refund_time,
+      dlc: raw.dlc,
       lenderSignatureCount: raw.lender_signature_count,
       verificationBoundary: buildBoundary({
         pinnedOfferId: true,
@@ -1112,6 +1122,8 @@ export const syncVerifier = {
         last: BigInt(raw.spend.last),
         oracles: raw.spend.oracles,
       };
+    } else if (raw.spend.kind === "timedrefund") {
+      spend = { kind: "timeout", timestamp: raw.spend.timestamp };
     } else if (raw.spend.kind === "timeout") {
       spend = {
         kind: "timeout",
@@ -1427,6 +1439,7 @@ export const syncVerifier = {
       walletInputCount: raw.wallet_input_count,
       verificationBoundary: buildSignedFundingBoundary({
         jointSpendSignatures: hasPredecessors,
+        dlcFundingSignatures: raw.contract.dlc !== null,
         walletInputWitnesses: raw.wallet_input_count > 0,
         predecessorCoinAnchors: hasPredecessors,
       }),

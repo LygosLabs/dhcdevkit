@@ -132,6 +132,15 @@ export interface Offer {
   readonly announcement: Announcement;
   readonly policy?: Policy;
   readonly funding?: Funding;
+  readonly timestamps?: {
+    readonly outcome_time: number;
+    readonly refund_time: number;
+    readonly refund_outputs: readonly Output[];
+  };
+  readonly dlc?: {
+    readonly contract_id: string;
+    readonly keys: readonly [string, string];
+  };
 }
 
 export interface OfferInput {
@@ -141,6 +150,15 @@ export interface OfferInput {
   readonly announcement: AnnouncementInput;
   readonly policy?: PolicyInput;
   readonly funding?: FundingInput;
+  readonly timestamps?: {
+    readonly outcome_time: number;
+    readonly refund_time: number;
+    readonly refund_outputs: readonly OutputInput[];
+  };
+  readonly dlc?: {
+    readonly contract_id: string;
+    readonly keys: readonly [string, string];
+  };
 }
 
 export interface Accept {
@@ -317,6 +335,7 @@ export interface NumericInterval {
 }
 
 export interface ReviewedOutcome {
+  readonly lockTime: number;
   readonly exitIndex: number;
   readonly label: string;
   readonly numericRange: NumericInterval | null;
@@ -326,9 +345,11 @@ export interface ReviewedOutcome {
   readonly payoutsByScript: ReadonlyMap<string, bigint>;
 }
 
-export interface ReviewedTimeout {
+export type ReviewedTimeout = (
+  | { readonly height: number; readonly timestamp?: never }
+  | { readonly timestamp: number; readonly height?: never }
+) & {
   readonly exitIndex: number;
-  readonly height: number;
   readonly outputs: readonly ReviewedOutput[];
   readonly totalPayoutSats: bigint;
   readonly feeSats: bigint;
@@ -459,6 +480,7 @@ export interface VerifiedOpeningResult {
   readonly revealedPrefixLength?: number;
   readonly revealedPrefixOpenings?: ReadonlyMap<number, readonly Digest[]>;
   readonly timeoutHeight?: number;
+  readonly timeoutTimestamp?: number;
   readonly verificationBoundary: VerificationBoundary;
 }
 

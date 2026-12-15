@@ -1,5 +1,15 @@
 const sats = (s) => BigInt(s).toLocaleString("en-US") + " sats";
 
+export function lockDescription(value) {
+  if (value === 0) return "Immediate";
+  if (value < 500000000) return "Block " + value;
+  return "Median time past > " + value + " (" + new Date(value * 1000).toISOString() + ")";
+}
+
+export function refundDescription(value) {
+  return value < 500000000 ? "Timeout at height " + value : "Refund · " + lockDescription(value);
+}
+
 export function overview({ actual, evidence, signatures }) {
   const { lockedSats, exitFeeSats, exits, threshold, oracleKeys } = actual;
   const timeout = exits.find((e) => e.kind === "timeout");
@@ -11,7 +21,17 @@ export function overview({ actual, evidence, signatures }) {
     ["Collateral", sats(lockedSats) + " locked · " + sats(exitFeeSats) + " exit fee"],
     ["Net payout", sats(net) + " across the winning outputs"],
     ["Possible exits", exits.length + " total · " + split + " with multiple outputs"],
-    ["Timeout", timeout ? "Block " + timeout.lockTime : "No timeout exit"],
+    ...(actual.dlc
+      ? [
+          ["Previous DLC", actual.dlc.contract_id],
+          ["DLC collateral", actual.funding.inputs[0].outpoint],
+          ["Original transaction", evidence.dlcFunding ? "Output matched" : "No transaction supplied"],
+          ...actual.dlc.keys.map((k, i) => ["DLC funding key " + (i + 1), k]),
+        ]
+      : []),
+    ...(timeout?.lockTime >= 500000000
+      ? [["Oracle exits", lockDescription(exits[0].lockTime)], ["Refund", lockDescription(timeout.lockTime)]]
+      : [["Timeout", timeout ? lockDescription(timeout.lockTime) : "No timeout exit"]]),
     ["Oracle threshold", threshold + " of " + oracleKeys.length],
     ["Separate announcements", a ? a.matched + " matched via " + a.source : "None supplied"],
     [
@@ -44,7 +64,7 @@ export function summarize(r) {
   actual.oracleKeys.forEach((key, i) => lines.push("Oracle " + (i + 1) + "  " + key));
   lines.push("Collateral outpoint  " + r.collateralOutpoint);
   for (const e of actual.exits) {
-    lines.push(e.kind === "timeout" ? "Timeout at height " + e.lockTime : quoteLabel(e.label));
+    lines.push(e.kind === "timeout" ? refundDescription(e.lockTime) : quoteLabel(e.label));
     for (const o of e.outputs)
       lines.push("  " + sats(o.sats) + " → " + (addresses[o.script] || o.script));
   }

@@ -191,6 +191,7 @@ function page() {
     "pins",
     "policy",
     "announcements",
+    "dlcFunding",
     "funding",
     "receipt",
     "exit",
@@ -512,6 +513,10 @@ test("local HTML checks a full user-supplied top-up and refuses a changed witnes
   for (const key of ["lenderPsbt", "funding", "receipt", "exit"]) upload(key, topChecks[key]);
   assert.equal(await run(), "match", el("status").textContent);
   assert.ok(el("report").textContent.includes("All input signatures verified"));
+  upload("dlcFunding", approvedPrevious.funding);
+  assert.equal(await run(), "error");
+  assert.match(el("status").textContent, /requires a DLC upgrade/);
+  upload("dlcFunding");
   upload("exit", damagedWitness(topChecks.exit));
   assert.equal(await run(), "error");
   assert.equal(el("report").textContent, "");

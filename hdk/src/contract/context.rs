@@ -38,6 +38,18 @@ pub(super) fn bind_script(id: Digest, bytes: Vec<u8>) -> ScriptBuf {
     ScriptBuf::from_bytes(script)
 }
 
+pub(super) fn time_guard(lock: absolute::LockTime) -> Vec<u8> {
+    if lock == absolute::LockTime::ZERO {
+        return Vec::new();
+    }
+    ScriptBuf::builder()
+        .push_lock_time(lock)
+        .push_opcode(bitcoin::opcodes::all::OP_CLTV)
+        .push_opcode(bitcoin::opcodes::all::OP_DROP)
+        .into_script()
+        .into_bytes()
+}
+
 pub(super) struct Plan {
     pub(super) funding: Transaction,
     pub(super) exits: Vec<Transaction>,
@@ -60,22 +72,13 @@ impl Plan {
         let pair = p.pair(&o.borrower.exits.0, &o.lender.exits.0);
         let mut scripts = Vec::new();
         for label in t.outcomes.keys() {
-            let mut b = o.conditions(label);
+            let mut b = time_guard(o.outcome_lock_time());
+            b.extend(o.conditions(label));
             b.extend(&pair);
             scripts.push(bind_script(id, b));
         }
-        let deadline = t
-            .timeout
-            .as_ref()
-            .map(|timeout| absolute::LockTime::from_height(timeout.height))
-            .transpose()?;
-        if let Some(lock) = deadline {
-            let mut b = ScriptBuf::builder()
-                .push_lock_time(lock)
-                .push_opcode(bitcoin::opcodes::all::OP_CLTV)
-                .push_opcode(bitcoin::opcodes::all::OP_DROP)
-                .into_script()
-                .into_bytes();
+        if let Some((lock, _)) = o.refund() {
+            let mut b = time_guard(lock);
             b.extend(&pair);
             scripts.push(bind_script(id, b));
         }
@@ -113,10 +116,10 @@ impl Plan {
         let mut exits: Vec<_> = t
             .outcomes
             .values()
-            .map(|outs| spend(coin, outs.clone(), absolute::LockTime::ZERO))
+            .map(|outs| spend(coin, outs.clone(), o.outcome_lock_time()))
             .collect();
-        if let (Some(lock), Some(timeout)) = (deadline, &t.timeout) {
-            exits.push(spend(coin, timeout.outputs.clone(), lock));
+        if let Some((lock, outputs)) = o.refund() {
+            exits.push(spend(coin, outputs.to_vec(), lock));
         }
         let messages = exits
             .iter()

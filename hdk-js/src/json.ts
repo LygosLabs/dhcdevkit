@@ -580,6 +580,13 @@ export function serializeCanonicalOffer(offer: Offer): string {
   if (offer.funding !== undefined) {
     out += `,"funding":${serializeFunding(offer.funding)}`;
   }
+  if (offer.timestamps !== undefined) {
+    const t = offer.timestamps;
+    out += `,"timestamps":{"outcome_time":${t.outcome_time},"refund_time":${t.refund_time},"refund_outputs":${serializeOutputs(t.refund_outputs)}}`;
+  }
+  if (offer.dlc !== undefined) {
+    out += `,"dlc":{"contract_id":"${offer.dlc.contract_id}","keys":${serializeHexArray(offer.dlc.keys)}}`;
+  }
   return out + "}";
 }
 

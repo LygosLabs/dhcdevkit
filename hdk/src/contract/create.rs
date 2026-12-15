@@ -15,8 +15,17 @@ impl Offer {
     /// Check key separation, terms, payouts and the oracle announcement.
     pub fn validate(&self) -> Result<(), ContractError> {
         self.terms.validate().map_err(ContractError::InvalidOffer)?;
+        self.validate_schedule()
+            .map_err(ContractError::InvalidOffer)?;
         if let Some(source) = &self.funding {
-            source.validate(&self.terms)?;
+            source.validate(&self.terms, self.dlc.as_ref())?;
+        }
+        if self.dlc.is_some()
+            && (self.funding.is_none() || self.timestamps.is_none() || self.bits().is_some())
+        {
+            return Err(ContractError::InvalidOffer(anyhow::anyhow!(
+                "DLC upgrade requires a full funding plan and timestamped named exits"
+            )));
         }
         self.validate_events().map_err(ContractError::InvalidOffer)
     }
@@ -50,6 +59,8 @@ pub fn create_offer(params: CreateOfferParams) -> Result<Offer, ContractError> {
         announcement: params.announcement,
         policy: params.policy,
         funding: None,
+        timestamps: None,
+        dlc: None,
     };
     offer.validate()?;
     Ok(offer)

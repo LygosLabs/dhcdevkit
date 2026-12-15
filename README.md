@@ -23,6 +23,7 @@ cargo run --locked --manifest-path examples/ddk/Cargo.toml --example parallel_lo
 | To work on | Start with |
 | --- | --- |
 | Contracts, signing, oracles and command-line tools | [Rust SDK](hdk/README.md) · [Design](hdk/DESIGN.md) · [API migration](hdk/MIGRATION.md) |
+| Upgrade a funded DLC with both original keys | [Cooperative upgrade](hdk/UPGRADE.md) · [DDK adapter](hdk-ddk/README.md) · [Regtest rehearsal](examples/ddk/README.md#exercise-a-cooperative-upgrade) |
 | Peer messages and restart recovery | [Wire format](hdk/WIRE.md) · [Exchange](hdk/EXCHANGE.md) · [Backups](hdk/RECOVERY.md) |
 | Local peer communication and persistence | [SQLite exchange and authenticated Unix sockets](dhc-peer/README.md) |
 | Oracle service and reference inputs | [PostgreSQL oracle](dhc-oracle/README.md) · [BTC-USD minute close](examples/price-feed/README.md) · [One DDK and DHC decision](examples/dual-oracle/README.md) |
@@ -59,7 +60,7 @@ Run these from the repository root after the client build. Each command uses dis
 | --- | --- | --- |
 | `./scripts/check-service.sh` | Concurrent oracle writers, process restart, a recorded price, matching DDK and DHC evidence and a full peer exchange reviewed against the service | Linux, Docker with a cached `postgres:17` image, OpenSSL and curl |
 | `./scripts/check-privacy.sh` | Hash-only models, signature positions, alternate commitments and local signed witnesses | GNU patch |
-| `NODESRC=/path/to/shrincsnet ./scripts/regtest.sh` | Funding, updates, settlement, wallet signatures, witness changes, reorgs and six private-tag spends | [Built experimental node](hdk/REGTEST.md), Python 3.14 and the pinned BDK fork dependencies |
+| `NODESRC=/path/to/shrincsnet ./scripts/regtest.sh` | Funding, DLC upgrades, updates, settlement, wallet signatures, witness changes, reorgs and six private-tag spends | [Built experimental node](hdk/REGTEST.md), Python 3.14 and the pinned BDK fork dependencies |
 
 The [verification workflow](.github/workflows/verify.yml) runs the client, service and privacy checks on pull requests and pushes to main. On main and manual runs it also builds a pinned node and runs the isolated regtests. Its `dhc-verify-<commit>` artifact contains the self-contained HTML and CLI plus SHA-256 checksums. Use a trusted build of the expected revision. A checksum from the same download detects corruption but cannot authenticate the source.
 

@@ -1,6 +1,6 @@
 // Evidence supplied after the two exit signature batches. Keep the checks
 // independent so a signed transaction can be inspected even if an ack was lost.
-import { MAX_FRAME_SIZE, decodeAccept, decodeSign, encodeFrame } from "../hdk-js/dist/index.js";
+import { MAX_FRAME_SIZE, decodeAccept, decodeSign, encodeFrame, hexToBytes, parseCanonicalFundingTx } from "../hdk-js/dist/index.js";
 
 import { describeUpdate } from "./changes.js";
 import { readRecord } from "./json.js";
@@ -184,13 +184,33 @@ export async function inspectEvidence(verifier, transcript, options) {
     backups: {
       borrower: roles.includes("borrower"),
       lender: roles.includes("lender"),
-      required: requireBackups || roles.length > 0,
+      required: Boolean(offer.dlc) || requireBackups || roles.length > 0,
     },
     lenderPreapproval: null,
     funding: null,
     settlement: null,
     chainChecked: false,
   };
+  if (options.dlcFunding) {
+    check(offer.dlc, "A previous DLC funding transaction requires a DLC upgrade.");
+    const previousTx = await parseCanonicalFundingTx(
+      hexToBytes(hexFile(options.dlcFunding, "DLC funding transaction")),
+    );
+    const coin = offer.funding.inputs[0];
+    const [txid, index] = coin.outpoint.split(":");
+    const output = previousTx.outputs[Number(index)];
+    check(
+      previousTx.txid === txid && output &&
+        output.value === coin.output.value && output.script_pubkey === coin.output.script_pubkey,
+      "The original DLC transaction does not match the agreed outpoint, amount and script.",
+    );
+    evidence.dlcFunding = {
+      outpoint: coin.outpoint,
+      sats: String(output.value),
+      script: output.script_pubkey,
+      originalSignaturesVerified: false,
+    };
+  }
   const predecessors = previous.map(previousContract);
   if (lenderPsbt) {
     const old = predecessors[0];

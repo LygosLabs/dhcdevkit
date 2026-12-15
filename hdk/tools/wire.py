@@ -137,14 +137,31 @@ terms = record(
     outcomes=menu(array(output)),
     timeout=lambda t: None if t is None else timeout(t),
 )
+
+
+def dlc_keys(items):
+    keys = array(lambda x: binary(x, 33))(items)
+    require(
+        len(keys) == 2
+        and keys[0] < keys[1]
+        and all(k.startswith(("02", "03")) for k in keys),
+        "invalid DLC keys",
+    )
+    return keys
+
+
 offer = record(
-    optional=("policy", "funding"),
+    optional=("policy", "funding", "timestamps", "dlc"),
     terms=terms,
     borrower=party,
     lender=party,
     announcement=announcement,
     policy=policy,
     funding=funding,
+    timestamps=record(
+        outcome_time=uint(32), refund_time=uint(32), refund_outputs=array(output)
+    ),
+    dlc=record(contract_id=lambda x: binary(x, 32), keys=dlc_keys),
 )
 accept = record(offer_id=digest, lender=array(binary))
 sign = record(offer_id=digest, borrower=array(binary))

@@ -500,17 +500,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "hdk-ddk-example"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "ddk",
- "ddk-dlc",
- "ddk-messages",
- "discreet-hash-contracts",
-]
-
-[[package]]
 name = "hashbrown"
 version = "0.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -524,6 +513,30 @@ checksum = "e5274423e17b7c9fc20b6e7e208532f9b19825d82dfd615708b70edd83df41f1"
 dependencies = [
  "ahash",
  "serde",
+]
+
+[[package]]
+name = "hdk-ddk"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "ddk",
+ "ddk-messages",
+ "discreet-hash-contracts",
+]
+
+[[package]]
+name = "hdk-ddk-example"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "ddk",
+ "ddk-dlc",
+ "ddk-messages",
+ "discreet-hash-contracts",
+ "hdk-ddk",
+ "hex",
+ "serde_json",
 ]
 
 [[package]]

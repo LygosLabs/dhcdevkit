@@ -125,6 +125,12 @@
               Use signed transaction hex from your own records. Full verification checks every input
               against the archived funding plan.
             </p>
+            <label for="dlcFunding">Original DLC funding transaction · hex <small>Upgrades only</small></label>
+            <input type="file" id="dlcFunding" />
+            <p class="hint">
+              For an upgrade, use a reference from your original signed DLC and independently
+              agreed successor terms. The previous transaction checks the collateral even before signing.
+            </p>
             <label for="funding">Funding transaction · hex</label>
             <input type="file" id="funding" />
             <label class="check"

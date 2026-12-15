@@ -41,9 +41,13 @@ Frames may arrive in either order for review. Each kind and acknowledgment role 
 | --- | --- |
 | Required for a basic match | `oracleKeys`, `threshold`, `eventId`, `lockedSats`, `exitFeeSats`, `offerId` |
 | Also required by `--require-terms` | `profile`, `bits`, `parties`, `funding`, `exits` |
+| Required for timestamped offers | All fields from the first two rows, including exact Unix `lockTime` values |
+| Additionally required for a DLC upgrade | `dlc` with the old `contract_id` and both sorted `keys`, plus both signed backup acknowledgments |
 | Required by `--require-backups` or by supplying either acknowledgment | Both valid role signatures on this exact archive |
 
 The reviewer compares every supplied field, including order. Use lowercase hex for scripts, 48-byte keys and 32-byte IDs. Use canonical decimal strings for satoshis. Numeric widths and heights are integers. Named outcomes have explicit `"bits": null`. In compact offers the first coin's value and script and the funding fee are unknown. A complete comparison of a compact description still requires separate coin resolution.
+
+For [timestamp schedules and upgrades](UPGRADE.md), use `VerifyPolicy::from_local_offer` on a proposal reconstructed independently from your own records. A peer offer cannot supply its own trusted terms.
 
 `VerifyPolicy::from_terms` takes local `Terms`, optional `&Funding`, optional borrower and lender `PartyKeys` as a pair, additional ordered oracle keys, threshold and optional numeric width. Keep its `to_json_pretty()` output as a pre-sign reference. Use `with_approved_offer_id` after approval. For sparse JSON, parse `Expectations::from_json_slice`, then call `review(&frames, options)` or `review_exchange(&transcript, pins, options)`. The CLI accepts the same sparse JSON. Use `ReviewOptions { require_terms: true, require_backups: true }` for both checks. See the [tests](tests/review.rs) for full and partial references.
 

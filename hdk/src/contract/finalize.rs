@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 /// Rebuild from locally verified data after a restart. Check the fee, chain state
 /// and wallet input ownership independently before giving the PSBT to the signer.
 pub struct FinalizeRequest<'a> {
-    contract: &'a VerifiedContract,
+    pub(super) contract: &'a VerifiedContract,
     funding: Psbt,
 }
 
@@ -94,7 +94,7 @@ impl VerifiedContract {
             if !seen.contains(&i) {
                 p.inputs[i].final_script_witness = Some(input.witness.clone());
                 ensure!(
-                    wallet::funding_witness(p, prevouts, i)? == input.witness,
+                    self.input_witness(p, prevouts, i)? == input.witness,
                     "noncanonical wallet witness"
                 );
             }
@@ -116,6 +116,13 @@ impl VerifiedContract {
             .map_err(ContractError::InvalidFundingWitness)
     }
 
+    fn input_witness(&self, p: &Psbt, prevouts: &[TxOut], i: usize) -> Result<bitcoin::Witness> {
+        if let Some(dlc) = self.offer().dlc.as_ref().filter(|_| i == 0) {
+            return dlc.verified_witness(p, prevouts[0].value, false);
+        }
+        wallet::funding_witness(p, prevouts, i)
+    }
+
     fn assemble_funding(
         &self,
         p: &Psbt,
@@ -135,7 +142,7 @@ impl VerifiedContract {
         }
         for (i, input) in tx.input.iter_mut().enumerate() {
             if input.witness.is_empty() {
-                input.witness = wallet::funding_witness(p, prevouts, i)?;
+                input.witness = self.input_witness(p, prevouts, i)?;
             }
         }
         Ok(tx)

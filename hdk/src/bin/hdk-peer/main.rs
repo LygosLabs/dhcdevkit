@@ -121,7 +121,7 @@ fn participate(
     };
     ensure!(input.read(&mut [0u8])? == 0, "unexpected trailing message");
     ensure!(expected(&offer, role) == party, "local party keys differ");
-    ensure!(offer.terms.exit_count() == count, "unexpected exit count");
+    ensure!(offer.exit_count() == count, "unexpected exit count");
     files::publish(dir, "approved.id", hex::encode(id).as_bytes())?;
     files::publish(dir, "offer.hdk", &wire::encode(&offer)?)?;
     let (name, reply) = if let Some(a) = accepted {

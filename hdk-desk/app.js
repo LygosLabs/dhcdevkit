@@ -58,6 +58,10 @@ function preview({bytes, pin, fundingTx, receipt, example}) {
   stat(proof,"Oracle event",isClaim?opened.eventId:opened.contract.eventId);
   stat(proof,"Collateral outpoint",isClaim?opened.prevout.outpoint:opened.matchedOutpoint.outpoint);
   stat(proof,isClaim?"Claim SHA-256":"Backup SHA-256",isClaim?opened.claimSha256:opened.bundleSha256);
+  const lockTime = tx?.lockTime ?? (isClaim ? opened.lockTime : opened.contract.outcomeTime);
+  if(lockTime >= 500000000) stat(proof,"Requires median time past above",String(lockTime));
+  if(!isClaim && !tx && opened.contract.refundTime != null)
+    stat(proof,"Refund after median time past",String(opened.contract.refundTime));
   if(tx || isClaim) stat(proof,"Transaction ID",tx?.txid ?? opened.unsignedTxid);
   if(tx) {
     stat(proof,"Witness transaction ID",tx.wtxid);
@@ -94,7 +98,7 @@ function preview({bytes, pin, fundingTx, receipt, example}) {
   insert("evidence",
       make("span", isClaim ? "1 signed exit" : opened.contract.exitCount+" signed exits"),
       make("span",bytes.length.toLocaleString("en-US")+" bytes received"),
-      make("span", tx ? (tx.receiptKind==="timeout" ? "Check maturity" : "Receipt verified") : "Waiting for receipt"));
+      make("span", tx ? (lockTime > 0 ? "Check maturity" : "Receipt verified") : "Waiting for receipt"));
   el("export").hidden=!tx;
   if(tx) el("export").onclick=()=>save("regtest-"+tx.txid+".hex",tx.txHex+"\n");
   el("download").hidden=!example;

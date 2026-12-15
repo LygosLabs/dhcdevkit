@@ -170,7 +170,7 @@ impl ExpectedFunding {
 pub enum ExpectedExitKind {
     /// Named outcome or numeric prefix.
     Outcome,
-    /// Independent absolute height timeout.
+    /// Oracle-independent refund at an absolute height or Unix timestamp.
     Timeout,
 }
 
@@ -183,8 +183,8 @@ pub struct ExpectedExit {
     /// Outcome label for `kind == "outcome"`, or `null` for `kind == "timeout"`.
     #[serde(deserialize_with = "Option::deserialize")]
     pub label: Option<String>,
-    /// Consensus `nLockTime` integer (`0` for outcome exits, positive block
-    /// height for timeout exits).
+    /// Consensus `nLockTime` (zero for immediate outcomes, a positive block
+    /// height for height timeouts, Unix seconds for timestamp schedules).
     pub lock_time: u32,
     /// Ordered exit outputs in consensus transaction output order.
     pub outputs: Vec<ExpectedOutput>,
@@ -229,6 +229,13 @@ pub struct VerifyPolicy {
     )]
     /// Both local and remote party keys, if provided.
     pub parties: Option<ExpectedParties>,
+    /// Previous DLC identifier and sorted funding keys for a migration.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub dlc: Option<super::upgrade::DlcSource>,
     /// Ordered funding inputs and change.
     pub funding: ExpectedFunding,
     /// Complete payout menu in signature order.
@@ -237,7 +244,9 @@ pub struct VerifyPolicy {
 
 /// Independently supplied fields for manual review. Omission leaves a field
 /// unchecked. The first six fields are required for a match by default.
-/// Use [ReviewOptions::require_terms] to require all eleven fields.
+/// Use [ReviewOptions::require_terms] to require all eleven standard fields.
+/// Timed offers always require them. A DLC upgrade also requires the DLC
+/// reference and both backup acknowledgments.
 /// For a strongly typed complete reference see [VerifyPolicy].
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -305,6 +314,13 @@ pub struct Expectations {
         deserialize_with = "present"
     )]
     pub parties: Option<ExpectedParties>,
+    /// Authenticated predecessor identity for a DLC upgrade.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    pub dlc: Option<super::upgrade::DlcSource>,
     /// Complete ordered funding plan.
     #[serde(
         default,
@@ -333,6 +349,7 @@ impl From<&VerifyPolicy> for Expectations {
             profile: Some(policy.profile),
             bits: Some(policy.bits),
             parties: policy.parties.clone(),
+            dlc: policy.dlc.clone(),
             funding: Some(policy.funding.clone()),
             exits: Some(policy.exits.clone()),
         }
@@ -669,11 +686,45 @@ impl VerifyPolicy {
         threshold: u8,
         bits: Option<u8>,
     ) -> Result<Self> {
+        if let Some(f) = funding {
+            f.validate(terms, None)?;
+        }
+        Self::project(terms, funding, parties, additional, threshold, bits, None)
+    }
+
+    /// Derive a policy before approval from a proposal constructed locally from
+    /// independently authenticated terms. Never use a peer offer as its own reference.
+    pub fn from_local_offer(offer: &Offer) -> Result<Self> {
+        offer.validate()?;
+        Self::project_verified_offer(offer)
+    }
+
+    // The exchange or frame review already verified the signed announcements.
+    fn project_verified_offer(offer: &Offer) -> Result<Self> {
+        let additional: Vec<_> = offer.oracles().skip(1).map(|(key, _)| key).collect();
+        Self::project(
+            &offer.terms,
+            offer.funding.as_ref(),
+            Some((offer.borrower, offer.lender)),
+            &additional,
+            offer.threshold().try_into()?,
+            offer.bits(),
+            Some(offer),
+        )
+    }
+
+    fn project(
+        terms: &Terms,
+        funding: Option<&Funding>,
+        parties: Option<(PartyKeys, PartyKeys)>,
+        additional: &[Key],
+        threshold: u8,
+        bits: Option<u8>,
+        offer: Option<&Offer>,
+    ) -> Result<Self> {
         terms.validate()?;
         terms.check_oracles(1 + additional.len(), threshold.into(), bits)?;
-        if let Some(f) = funding {
-            f.validate(terms)?;
-        }
+        let timestamps = offer.and_then(|o| o.timestamps.as_ref());
         let oracle_keys = std::iter::once(&terms.oracle)
             .chain(additional)
             .map(|k| hex::encode(k.0))
@@ -684,21 +735,22 @@ impl VerifyPolicy {
             .map(|(label, outputs)| ExpectedExit {
                 kind: ExpectedExitKind::Outcome,
                 label: Some(label.clone()),
-                lock_time: 0,
+                lock_time: timestamps.map_or(0, |t| t.outcome_time),
                 outputs: outputs.iter().map(ExpectedOutput::from_txout).collect(),
             })
-            .chain(terms.timeout.iter().map(|timeout| {
-                ExpectedExit {
-                    kind: ExpectedExitKind::Timeout,
-                    label: None,
-                    lock_time: timeout.height,
-                    outputs: timeout
-                        .outputs
-                        .iter()
-                        .map(ExpectedOutput::from_txout)
-                        .collect(),
-                }
-            }))
+            .chain(
+                terms
+                    .timeout
+                    .iter()
+                    .map(|t| (t.height, &t.outputs))
+                    .chain(timestamps.map(|t| (t.refund_time, &t.refund_outputs)))
+                    .map(|(time, outputs)| ExpectedExit {
+                        kind: ExpectedExitKind::Timeout,
+                        label: None,
+                        lock_time: time,
+                        outputs: outputs.iter().map(ExpectedOutput::from_txout).collect(),
+                    }),
+            )
             .collect();
         let policy = Self {
             oracle_keys,
@@ -713,6 +765,7 @@ impl VerifyPolicy {
                 borrower: ExpectedPartyKeys::from_party(borrower),
                 lender: ExpectedPartyKeys::from_party(lender),
             }),
+            dlc: offer.and_then(|o| o.dlc.clone()),
             funding: ExpectedFunding::from_terms(terms, funding),
             exits,
         };
@@ -825,6 +878,9 @@ impl Expectations {
                 );
             }
         }
+        if let Some(source) = &self.dlc {
+            source.validate()?;
+        }
         if let Some(funding) = &self.funding {
             validate_funding_schema(funding)?;
         }
@@ -841,8 +897,9 @@ impl Expectations {
                         .with_context(|| format!("exits[{idx}] outcome is missing label"))?;
                     ensure!(!label.is_empty(), "exits[{idx}] outcome label is empty");
                     ensure!(
-                        exit.lock_time == 0,
-                        "exits[{idx}] outcome lockTime must be 0"
+                        exit.lock_time == 0
+                            || bitcoin::absolute::LockTime::from_time(exit.lock_time).is_ok(),
+                        "exits[{idx}] outcome lockTime must be 0 or a Unix timestamp"
                     );
                 }
                 ExpectedExitKind::Timeout => {
@@ -996,23 +1053,16 @@ impl Expectations {
         id: Digest,
         plan: &Plan,
         stage: ReviewStage,
-        evidence: Evidence,
+        mut evidence: Evidence,
         options: ReviewOptions,
     ) -> Result<ReviewReport> {
+        evidence.backups.required |= offer.dlc.is_some();
         let signatures = SignatureStatus {
             oracle: true,
             lender: stage != ReviewStage::Offer,
             borrower: matches!(stage, ReviewStage::OfferAcceptSign | ReviewStage::Archive),
         };
-        let additional: Vec<Key> = offer.oracles().skip(1).map(|(k, _)| k).collect();
-        let mut actual = VerifyPolicy::from_terms(
-            &offer.terms,
-            offer.funding.as_ref(),
-            Some((offer.borrower, offer.lender)),
-            &additional,
-            offer.threshold().try_into()?,
-            offer.bits(),
-        )?;
+        let mut actual = VerifyPolicy::project_verified_offer(offer)?;
         actual.offer_id = Some(hex::encode(id));
         let collateral_outpoint = OutPoint::new(plan.funding.compute_txid(), 0).to_string();
         let collateral_script = hex::encode(plan.funding.output[0].script_pubkey.as_bytes());
@@ -1036,7 +1086,7 @@ impl Expectations {
                 if !required {
                     unreferenced.push(name.to_owned());
                 }
-                if required || options.require_terms {
+                if required || options.require_terms || offer.timestamps.is_some() {
                     missing.push(name.to_owned());
                 }
             }
@@ -1098,6 +1148,13 @@ impl Expectations {
             self.exits.as_ref().map(|v| v == &actual.exits),
             false,
         );
+        if actual.dlc.is_some() || self.dlc.is_some() {
+            check_field(
+                "dlc",
+                self.dlc.as_ref().map(|v| Some(v) == actual.dlc.as_ref()),
+                true,
+            );
+        }
         let verdict = if !mismatches.is_empty() {
             ReviewVerdict::Mismatch
         } else if !missing.is_empty()

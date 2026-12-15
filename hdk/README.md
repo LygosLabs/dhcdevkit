@@ -11,6 +11,7 @@ The current Rust source uses a revised contract API. [Migrate a caller](MIGRATIO
 | Goal | Start here |
 | --- | --- |
 | Compare terms, oracle keys, signatures and backups against local records | [Independent review](REVIEW.md) and [Rust API](src/contract/review.rs) |
+| Move a funded DLC into a timestamped DHC with both parties | [Upgrade guide](UPGRADE.md) and [native API](src/contract/upgrade.rs) |
 | Resume Offer, Accept and Sign after a restart | [Exchange guide](EXCHANGE.md) and [two-peer example](examples/exchange.rs) |
 | Recover from an offline bundle or unordered fragments | [Recovery guide](RECOVERY.md) and [example](examples/recovery.rs) |
 | Give a third party one precommitted exit | [Recipient claims](CLAIMS.md) |
@@ -101,7 +102,7 @@ The examples write all inputs together to make them reproducible. In a real inte
 5. Each party calls `verify_signed_contract`, writes the canonical archive durably, reads it back, and signs a `BackupAck`. See the [handoff guide](HANDOFF.md). The acknowledgment is a signed assertion of storage. Keep your own verified backup.
 6. Call [external::finalize_request](src/contract/finalize.rs) with the verified contract and both acknowledgments. Give the wallet a copy of the returned PSBT. Sign only the reviewed inputs and transaction. Use [the funding helpers](DESIGN.md) to estimate weight, check partial splice approvals and combine separate PSBTs with `VerifiedContract::combine_funding_psbt`. Call `external::complete_finalize` to verify each wallet and splice input before submission.
 7. Register the contract with the [tracker](TRACKER.md) before scanning its funding block. Supply connected blocks, mempool events and rollbacks. Save a snapshot separately from the signed archive.
-8. Settle from an opening, a quorum, a numeric observation or an agreed height timeout. For multiple asynchronous responses, `VerifiedContract::collector` retains conflicts and supports snapshot replay.
+8. Settle from an opening, a quorum, a numeric observation or an agreed height or timestamp refund. For multiple asynchronous responses, `VerifiedContract::collector` retains conflicts and supports snapshot replay.
 9. For a splice, complete the successor through step 5 before either current party signs the old input. For a final split by mutual consent use `VerifiedContract::cooperative_close`. Verify against the agreed outputs and fee. A txid alone does not distinguish identical payouts authorized by different paths.
 
 ## More experiments

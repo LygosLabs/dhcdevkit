@@ -1,5 +1,6 @@
 //! Funding input and change plans.
 pub use super::psbt::decode_funding_psbt;
+use super::upgrade::DlcSource;
 use super::{ContractError, Reserve, Terms, VerifiedContract, fees::WitnessKind, wallet, witness};
 use crate::{
     p2mr::Profile,
@@ -86,24 +87,32 @@ impl Terms {
 }
 
 impl Funding {
-    pub(super) fn validate(&self, t: &Terms) -> Result<(), ContractError> {
+    pub(super) fn validate(&self, t: &Terms, dlc: Option<&DlcSource>) -> Result<(), ContractError> {
         if t.reserve.is_some() {
             return Err(invalid_input("duplicate reserve"));
         }
-        self.check_balance(t)
+        self.check_balance(t, dlc)
     }
 
-    fn check_balance(&self, t: &Terms) -> Result<(), ContractError> {
+    fn check_balance(&self, t: &Terms, dlc: Option<&DlcSource>) -> Result<(), ContractError> {
         if self.inputs.first().map(|x| x.outpoint) != Some(t.source) {
             return Err(invalid_input("invalid first input"));
         }
         let mut coins = BTreeSet::new();
         let mut total = Amount::ZERO;
-        for input in &self.inputs {
+        for (idx, input) in self.inputs.iter().enumerate() {
             let spk = &input.output.script_pubkey;
+            let supported = if let Some(source) = dlc.filter(|_| idx == 0) {
+                source
+                    .validate()
+                    .map_err(ContractError::InvalidFundingInput)?;
+                source.witness_script().to_p2wsh() == *spk
+            } else {
+                spk.is_p2wpkh() || spk.is_p2tr() || wallet::is_p2mr(spk)
+            };
             if input.outpoint.is_null()
                 || !coins.insert(input.outpoint)
-                || !(spk.is_p2wpkh() || spk.is_p2tr() || wallet::is_p2mr(spk))
+                || !supported
                 || input.output.value == Amount::ZERO
             {
                 return Err(invalid_input("invalid funding input"));
@@ -145,6 +154,8 @@ pub enum SpendMode {
 pub enum InputPath<'a> {
     /// P2WPKH or P2TR key-path with explicit ALL.
     NativeWallet,
+    /// Verified DLC funding key pair at input zero.
+    Dlc,
     /// The two-leaf P2MR wallet script reconstructed from both public keys.
     Payout {
         /// Script rules for this wallet, independent of the successor.
@@ -243,7 +254,7 @@ impl VerifiedContract {
             change: vec![],
             fee_sats,
         };
-        plan.check_balance(terms)?;
+        plan.check_balance(terms, None)?;
         self.resolved = Some(plan);
         Ok(())
     }
@@ -332,6 +343,14 @@ impl VerifiedContract {
         for (i, (&path, coin)) in paths.iter().zip(coins).enumerate() {
             let spk = &coin.output.script_pubkey;
             tx.input[i].witness = match path {
+                InputPath::Dlc => {
+                    ensure!(i == 0, "expected DLC at input zero");
+                    self.offer()
+                        .dlc
+                        .as_ref()
+                        .context("missing DLC predecessor")?
+                        .template()
+                }
                 InputPath::NativeWallet => wallet_kind(spk)?.template_witness(),
                 InputPath::Payout {
                     profile,
@@ -406,6 +425,10 @@ impl VerifiedContract {
         }
         for (i, input) in tx.input.iter_mut().enumerate() {
             if !input.witness.is_empty() {
+                continue;
+            }
+            if let Some(source) = self.offer().dlc.as_ref().filter(|_| i == 0) {
+                input.witness = source.verified_witness(p, prevouts[0].value, true)?;
                 continue;
             }
             let partial = &p.inputs[i];

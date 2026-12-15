@@ -3,11 +3,6 @@
 
 use ddk::contract as dlc;
 use ddk_dlc::secp256k1_zkp::SecretKey as ZkpSecretKey;
-use hdk_ddk_example::parallel_loan::{
-    ALL_OUTCOMES, DdkLoanRun, HdkLoanRun, LoanSpec, OUTCOME_DEFAULT, OUTCOME_LIQUIDATED,
-    OUTCOME_REPAID, ParallelLoanComparison, ddk_sign_contract_external, normalized_outputs,
-    sign_p2wpkh_psbt,
-};
 use hdk::bitcoin::absolute::LockTime;
 use hdk::bitcoin::{Amount, OutPoint, Txid, hashes::Hash};
 use hdk::contract as dhc;
@@ -15,6 +10,11 @@ use hdk::contract::CoinMismatch;
 use hdk::contract::delivery::{BackupAck, Role};
 use hdk::contract::events::Receipt;
 use hdk::wire;
+use hdk_ddk_example::parallel_loan::{
+    ALL_OUTCOMES, DdkLoanRun, HdkLoanRun, LoanSpec, OUTCOME_DEFAULT, OUTCOME_LIQUIDATED,
+    OUTCOME_REPAID, ParallelLoanComparison, ddk_sign_contract_external, normalized_outputs,
+    sign_p2wpkh_psbt,
+};
 
 #[test]
 fn parallel_loan_matches_agreed_economics_and_surfaces_protocol_differences() {

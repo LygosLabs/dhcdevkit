@@ -30,7 +30,7 @@ The policy file replaces the manual fields. [example-policy.json](example-policy
 | `profile`, `bits`, `parties` | Script profile, numeric width or explicit `null` for named outcomes, both exit and joint key pairs |
 | `funding`, `exits` | All inputs, change in order, fee and every ordered payout including script, satoshis and locktime |
 
-Use lowercase hex. Every supplied field is compared in full. Unknown or duplicate top-level fields fail. The last five fields become mandatory with `--require-terms`. Basic mode can match without them. The `checked` and `unreferenced` lists show exactly what you supplied. A compact offer omits its first input's value and script and therefore the funding fee. Resolving those facts still requires an external source.
+Use lowercase hex. Every supplied field is compared in full. Unknown or duplicate top-level fields fail. The last five fields become mandatory with `--require-terms` or a Unix timestamp schedule. A [DLC upgrade](#check-a-dlc-upgrade) additionally requires the `dlc` reference and both backup acknowledgments. The `checked` and `unreferenced` lists show exactly what you supplied. A compact offer omits its first input's value and script and therefore the funding fee. Resolving those facts still requires an external source.
 
 ## Standalone CLI
 
@@ -103,7 +103,7 @@ node "$v" --require-terms --require-backups --policy "$b/reference.json" \
 * `--funding` checks every wallet and joint input signature against the full archived plan. Repeat `--previous` in the CLI for multiple predecessors. The HTML accepts one predecessor. Lender preapproval needs exactly one predecessor and both successor acknowledgments.
 * `--observed` checks only the funding body. It leaves `witnessesVerified` false. This is the only available funding mode for compact offers.
 * `--address` checks for an output at a regtest witness address in at least one exit. Add `--outcome` and `--payout-sats` to narrow the search to an exact payment. This excludes change and cooperative closes. It cannot establish wallet ownership.
-* `--receipt` verifies the oracle opening or timeout record and assembles the selected exit. Adding `--exit` checks all proposed transaction bytes including the witness. Timeout maturity still needs a chain height.
+* `--receipt` verifies the oracle opening or timeout record and assembles the selected exit. Adding `--exit` checks all proposed transaction bytes including the witness. Check height locks against the chain height and Unix locks against chain median time past.
 
 ### Distinguish two spends with the same transaction ID
 
@@ -130,3 +130,18 @@ pnpm install --offline --frozen-lockfile --ignore-scripts
 npm run build
 npm test
 ```
+
+## Check a DLC upgrade
+
+Read [the migration guide](../hdk/UPGRADE.md) before signing. The [DDK adapter](../hdk-ddk/README.md) authenticates the **old** signed messages. Build your reference from that verified contract and your own agreed successor keys, event and fee plan. In Rust, generate the JSON with `VerifyPolicy::from_local_offer(&local)` and add `with_approved_offer_id(saved_id)` after approval.
+
+```sh
+node dist/dhc-verify.mjs --policy approved.json --summary \
+  --dlc-funding original.hex --funding upgrade.hex archive.hdk borrower.ack lender.ack
+```
+
+In the HTML, select the original transaction under **Funding and settlement** and the upgrade under **Funding transaction**. Both clients compare the previous contract ID, sorted compressed funding keys, full input list, fee, change, new oracle and every output and locktime. An upgrade requires all reference fields including `dlc` and both signed backups for a match. The report lists the two Unix times separately. It cannot check chain maturity offline.
+
+* The optional `--dlc-funding` checks the old transaction ID and the value and script at the specified output index against the first input. It also works at the Offer stage. The previous transaction by itself cannot establish original CETs, confirmation or unspent status.
+* `--funding` verifies the **new transaction** spending the old output, including both original funding signatures. The report identifies input zero as `dlc`. With `--observed`, only the body is compared.
+* DHC Verify reads your independent policy and DHC messages. It does not run DDK or contact the old oracle. The application decides whether the new event definition preserves the agreement.

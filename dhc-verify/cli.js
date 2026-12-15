@@ -20,6 +20,7 @@ const usage = [
   "--outcome LABEL            Limit the address check to this exact outcome label or prefix.",
   "--payout-sats SATS         Require this exact amount for a matching output.",
   "--require-backups          Require signatures from both backup holders.",
+  "--dlc-funding old.hex      Match the previous DLC output to input zero of the upgrade.",
   "--funding funding.hex      Verify every input signature against the archived funding plan.",
   "--observed funding.hex     Compare transaction body only. No witness checks.",
   "--previous old.hdk approved.id previous.hex",
@@ -49,6 +50,7 @@ function parse(args) {
     urls = [],
     used = new Set();
   const files = new Map([
+    ["--dlc-funding", "dlcFunding"],
     ["--funding", "funding"],
     ["--observed", "observed"],
     ["--exit", "exit"],

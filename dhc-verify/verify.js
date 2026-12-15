@@ -41,7 +41,7 @@ function readPolicy(bytes) {
     "Expected a JSON policy object.",
   );
   for (const field of Object.keys(p)) {
-    requireTrue([...required, ...extra].includes(field), "Unknown expectation: " + field);
+    requireTrue([...required, ...extra, "dlc"].includes(field), "Unknown expectation: " + field);
   }
   if (Object.hasOwn(p, "oracleKeys")) {
     requireTrue(
@@ -73,6 +73,17 @@ function readPolicy(bytes) {
         typeof p[field] === "string" && /^(0|[1-9][0-9]*)$/.test(p[field]),
         field + " must be a decimal string in sats.",
       );
+  }
+  if (Object.hasOwn(p, "dlc")) {
+    const d = p.dlc;
+    requireTrue(
+      d && Object.keys(d).length === 2 &&
+        typeof d.contract_id === "string" && /^[0-9a-f]{64}$/.test(d.contract_id) &&
+        Array.isArray(d.keys) && d.keys.length === 2 &&
+        d.keys.every((k) => typeof k === "string" && /^0[23][0-9a-f]{64}$/.test(k)) &&
+        d.keys[0] < d.keys[1],
+      "Expected the DLC contract_id and two distinct sorted compressed funding keys.",
+    );
   }
   return p;
 }
@@ -181,6 +192,7 @@ export async function review(verifier, frames, expected = "{}", options = {}) {
     bits,
     parties: v.parties,
     funding: fundingPlan(offer),
+    ...(v.dlc ? { dlc: v.dlc } : {}),
     exits: v.exits.map(({ kind, label, lockTime, outputs }) => ({
       kind,
       label,
@@ -188,7 +200,7 @@ export async function review(verifier, frames, expected = "{}", options = {}) {
       outputs: outputs.map((o) => ({ sats: String(o.valueSats), script: o.scriptPubkeyHex })),
     })),
   };
-  const checked = [...required, ...extra].filter((k) => Object.hasOwn(policy, k));
+  const checked = [...required, ...extra, "dlc"].filter((k) => Object.hasOwn(policy, k));
   const { mismatches, differences } = compare(policy, actual, checked);
   const announcements = await checkAnnouncements(offer, policy, mismatches, options);
   if (announcements) evidence.announcements = announcements;
@@ -202,7 +214,8 @@ export async function review(verifier, frames, expected = "{}", options = {}) {
   if (payoutCheck && !payoutCheck.matched) mismatches.push("payout");
   const unreferenced = extra.filter((k) => !checked.includes(k));
   const missing = required.filter((k) => !checked.includes(k));
-  if (options.requireTerms) missing.push(...unreferenced);
+  if (options.requireTerms || offer.timestamps) missing.push(...unreferenced);
+  if (v.dlc && !checked.includes("dlc")) missing.push("dlc");
   const signatures = {
     oracle: true,
     lender: Boolean(archive || accept),
@@ -237,6 +250,8 @@ export async function review(verifier, frames, expected = "{}", options = {}) {
     collateralOutpoint: v.collateralOutpoint.outpoint,
     collateralScript: v.collateralOutput.scriptPubkeyHex,
     exitTxids: v.exits.map((e) => e.unsignedTxid),
-    limits,
+    limits: v.dlc
+      ? limits + " DLC terms are compared with your local reference. Authenticate the old messages with DDK and verify the previous coin independently."
+      : limits,
   };
 }

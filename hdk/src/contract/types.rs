@@ -77,7 +77,7 @@ pub(super) fn validate_payouts(outputs: &[TxOut], locked_sats: u64, fee_sats: u6
 }
 
 impl Terms {
-    /// Number of signatures each party must supply, including any timeout.
+    /// Number of exits in these base terms. Use [Offer::exit_count] once a schedule is attached.
     pub fn exit_count(&self) -> usize {
         self.outcomes.len() + usize::from(self.timeout.is_some())
     }
@@ -171,6 +171,12 @@ pub struct Offer {
     /// Full funding plan for wallet and cooperative splice PSBTs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub funding: Option<funding::Funding>,
+    /// Optional Unix locktimes and refund. Mutually exclusive with the height timeout.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timestamps: Option<super::Timestamps>,
+    /// Identity and public funding keys of the DLC spent at input zero.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dlc: Option<super::upgrade::DlcSource>,
 }
 
 /// Lender's reply to an offer. Verify it before signing as the borrower.

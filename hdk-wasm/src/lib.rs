@@ -428,6 +428,9 @@ struct VerifiedOfferDto {
     exit_count: usize,
     outcome_labels: Vec<String>,
     timeout_height: Option<u32>,
+    outcome_time: u32,
+    refund_time: Option<u32>,
+    dlc: Option<hdk::contract::upgrade::DlcSource>,
     exits: Vec<PlannedExitDto>,
 }
 
@@ -448,6 +451,9 @@ struct VerifiedAcceptDto {
     exit_count: usize,
     outcome_labels: Vec<String>,
     timeout_height: Option<u32>,
+    outcome_time: u32,
+    refund_time: Option<u32>,
+    dlc: Option<hdk::contract::upgrade::DlcSource>,
     lender_signature_count: usize,
 }
 
@@ -470,6 +476,9 @@ struct VerifiedContractDto {
     exit_count: usize,
     outcome_labels: Vec<String>,
     timeout_height: Option<u32>,
+    outcome_time: u32,
+    refund_time: Option<u32>,
+    dlc: Option<hdk::contract::upgrade::DlcSource>,
     lender_signature_count: usize,
     borrower_signature_count: usize,
 }
@@ -588,6 +597,9 @@ enum SpendDto {
     },
     Timeout {
         height: u32,
+    },
+    TimedRefund {
+        timestamp: u32,
     },
     Splice {
         successor_offer_id: String,
@@ -736,9 +748,12 @@ fn verified_contract_dto(ready: &VerifiedContract) -> WasmResult<VerifiedContrac
         funding_tx_hex: serialize_hex(funding),
         collateral_outpoint: outpoint_dto(outpoint),
         collateral_output: tx_out_dto(0, &funding.output[0]),
-        exit_count: terms.exit_count(),
+        exit_count: offer.exit_count(),
         outcome_labels: terms.outcomes.keys().cloned().collect(),
         timeout_height: terms.timeout.as_ref().map(|t| t.height),
+        outcome_time: offer.outcome_lock_time().to_consensus_u32(),
+        refund_time: offer.timestamps.as_ref().map(|t| t.refund_time),
+        dlc: offer.dlc.clone(),
         lender_signature_count: archive.accept.lender.len(),
         borrower_signature_count: archive.sign.borrower.len(),
     })
@@ -777,7 +792,7 @@ fn settled_exit_dto(
                 last: last.to_string(),
             }),
         ),
-        Spend::Timeout { .. } => (None, Vec::new(), None),
+        Spend::Timeout { .. } | Spend::TimedRefund { .. } => (None, Vec::new(), None),
         Spend::Splice { .. } => {
             return Err(WasmErr::new(
                 "SETTLEMENT_FAILED",
@@ -943,6 +958,7 @@ fn identify_spend_impl(
             oracles,
         },
         Spend::Timeout { height } => SpendDto::Timeout { height },
+        Spend::TimedRefund { timestamp } => SpendDto::TimedRefund { timestamp },
         Spend::Splice { successor, input } => SpendDto::Splice {
             successor_offer_id: hex::encode(successor),
             input_index: input,
@@ -1087,9 +1103,12 @@ pub fn verify_offer(
             funding_tx_hex: serialize_hex(funding),
             collateral_outpoint: outpoint_dto(outpoint),
             collateral_output: tx_out_dto(0, &funding.output[0]),
-            exit_count: terms.exit_count(),
+            exit_count: offer.exit_count(),
             outcome_labels: terms.outcomes.keys().cloned().collect(),
             timeout_height: terms.timeout.as_ref().map(|t| t.height),
+            outcome_time: offer.outcome_lock_time().to_consensus_u32(),
+            refund_time: offer.timestamps.as_ref().map(|t| t.refund_time),
+            dlc: offer.dlc.clone(),
             exits,
         })
     })();
@@ -1130,9 +1149,12 @@ pub fn verify_accept(
             funding_tx_hex: serialize_hex(funding),
             collateral_outpoint: outpoint_dto(outpoint),
             collateral_output: tx_out_dto(0, &funding.output[0]),
-            exit_count: terms.exit_count(),
+            exit_count: offer.exit_count(),
             outcome_labels: terms.outcomes.keys().cloned().collect(),
             timeout_height: terms.timeout.as_ref().map(|t| t.height),
+            outcome_time: offer.outcome_lock_time().to_consensus_u32(),
+            refund_time: offer.timestamps.as_ref().map(|t| t.refund_time),
+            dlc: offer.dlc.clone(),
             lender_signature_count: accept.lender.len(),
         })
     })();
@@ -2290,7 +2312,8 @@ pub fn verify_signed_funding(
             .enumerate()
             .map(|(index, (txin, coin))| {
                 let pred = pred_by_input.get(&index);
-                if pred.is_none() {
+                let is_dlc = index == 0 && ready.offer().dlc.is_some();
+                if pred.is_none() && !is_dlc {
                     wallet_input_count += 1;
                 }
                 VerifiedFundingInputDto {
@@ -2302,7 +2325,9 @@ pub fn verify_signed_funding(
                     witness_item_count: txin.witness.len(),
                     value_sats: coin.output.value.to_sat().to_string(),
                     script_pubkey_hex: hex::encode(coin.output.script_pubkey.as_bytes()),
-                    kind: if pred.is_some() {
+                    kind: if is_dlc {
+                        "dlc"
+                    } else if pred.is_some() {
                         "predecessor"
                     } else {
                         "wallet"

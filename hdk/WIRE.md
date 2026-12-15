@@ -30,7 +30,9 @@ Use the following fields in the order listed. Every field is required except one
 
 | Object | Ordered fields and types |
 | --- | --- |
-| Offer | `terms` Terms, `borrower` PartyKeys, `lender` PartyKeys, `announcement` Announcement, `policy?` Policy, `funding?` Funding |
+| Offer | `terms` Terms, `borrower` PartyKeys, `lender` PartyKeys, `announcement` Announcement, `policy?` Policy, `funding?` Funding, `timestamps?` Timestamps, `dlc?` DlcSource |
+| Timestamps | `outcome_time` u32, `refund_time` u32, `refund_outputs` Output array |
+| DlcSource | `contract_id` 32-byte hex in DDK byte order, `keys` array of two distinct compressed 33-byte hex funding keys in ascending byte order |
 | Terms | `profile` Profile, `event_id` Digest, `oracle` Key, `source` Outpoint, `reserve?` Reserve, `locked_sats` u64, `exit_fee_sats` u64, `outcomes` label map of Output arrays, `timeout` Timeout or null |
 | Policy | `threshold` u8, `additional` array of two-element arrays `[Key, Announcement]`, `bits` u8 or null |
 | Funding | `inputs` Reserve array, `change` Output array, `fee_sats` u64 |
@@ -49,6 +51,14 @@ Use the following fields in the order listed. Every field is required except one
 * Use unsigned decimal integers within the indicated width, with no leading zeroes except zero itself. No floats, exponent notation, booleans, BOM, extra whitespace or final newline.
 * Escape quote and backslash as `\"` and `\\`. Use `\b`, `\t`, `\n`, `\f`, `\r` for the five corresponding controls and lowercase `\u00xx` for other U+0000 through U+001F controls. Emit all other characters directly, including slash, DEL and non-ASCII characters.
 * Reject any unknown field, kind, version or network, incorrect type or length, truncation or trailing data. Both codecs rebuild the typed canonical representation and require byte equality. A change to field order or serialization that changes existing bytes would break v1 and existing offer IDs.
+
+## Timestamp schedules and DLC upgrades
+
+Both extensions are omitted for existing offers. Their canonical bytes and IDs are unchanged. An earlier decoder rejects the new fields. Require capable readers on both sides before approving an extended offer.
+
+With `timestamps`, set `terms.timeout` to null. The outcome time is zero or a Unix timestamp at least 500,000,000. The refund timestamp is strictly later and at least 500,000,000. Every scheduled exit carries its signed locktime and a non-final sequence. A nonzero lock adds a minimal script-number push of that lock, CHECKLOCKTIMEVERIFY and DROP immediately after the offer-ID binding. The refund comes last in each exit batch. Use the existing timeout receipt for either kind of refund.
+
+A [DLC upgrade](UPGRADE.md) requires `dlc`, `timestamps`, named events and a full funding plan. Input zero spends the exact P2WSH of the two sorted keys in a 2-of-2 CHECKMULTISIG script. The old transaction's output index is explicit in the outpoint. No DLC signatures, private messages or old oracle attestations are embedded in the DHC archive.
 
 ## Backup acknowledgments
 

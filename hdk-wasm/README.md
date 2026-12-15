@@ -52,7 +52,7 @@ Every verification, recovery, settlement, and spend-classification response incl
 - **Bitcoin chain inclusion & confirmation depth** (`bitcoinChainInclusion: false`) — unconfirmed observations are provisional, and competing pre-signed exits or joint spends can race a cooperative close until confirmation
 - **UTXO unspent status / double-spend checks** (`utxoUnspentStatus: false`)
 - **Funding transaction input signatures** (`fundingTxSignatures: false` on archive/recovery/claim/preapproval methods) — passing `{ fundingTx }` extracts txid and output 0 only; it does not validate funding input witnesses or on-chain acceptance. Use `verifySignedFunding` (`VerifiedContract::verify_signed_funding`) to verify all wallet and joint predecessor witnesses of a full archived funding plan offline (`planInputChainAuthentication: false` still applies: callers must authenticate plan input UTXOs against the chain).
-- **Timelock maturity** (`timelockMaturity: false`) — a timeout exit transaction can be assembled offline before the chain reaches `lockTime`
+- **Timelock maturity** (`timelockMaturity: false`) — an outcome or refund can be assembled offline before the required height or median time past
 - **Relay, dust, and feerate policy** (`relayAndFeePolicy: false`) — dust thresholds, script standardness, and feerate eligibility remain with the Bitcoin node
 - **Out-of-band key authentication & payout intent** (`keyAuthentication: false`) — applications must authenticate counterparty and oracle public keys before approving an Offer ID, and a verified joint spend does not establish a business reason; callers must supply trusted, independently approved ordered outputs and fee
 - **Remote backup durability** (`backupDurability: false`) — `BackupAck` proves only what each joint key signed, not durable storage on another machine
@@ -406,3 +406,9 @@ node --test test/*.test.mjs
   - Verifies browser ESM output files contain zero Node-only imports or globals.
   - Tests strict input validation (missing `approvedOfferId`, non-`Uint8Array` frames, ambiguous/out-of-range anchors, uninitialized sync access).
   - Stages a fresh isolated consumer directory containing **only** `package.json` + `dist/` and verifies loading via bare `"hdk-wasm"`, `"hdk-wasm/browser"` (explicit WASM bytes), `"hdk-wasm/node"` (zero-arg sync init), direct `./node_modules/hdk-wasm/dist/index.js`, and strict browser-only TypeScript typechecking (`lib: ["ES2022", "DOM"]`, `types: []`).
+
+### Timestamped exits and cooperative DLC upgrades
+
+For a [DLC upgrade](../hdk/UPGRADE.md), verified offers, acceptances and archives expose `dlc` (old contract ID and sorted funding keys), `outcomeTime` and `refundTime`. The existing `timeoutHeight` is null for Unix schedules. An identified refund has `kind: "timeout"` and either `timestamp` or `height`. Inspect the chain separately for maturity.
+
+`verifySignedFunding` checks both original funding signatures and returns `inputs[0].kind === "dlc"` and `verificationBoundary.verified.dlcFundingSignatures === true`. Supply previous DHC archives only for DHC splices. Use the [DDK adapter](../hdk-ddk/README.md) to verify the original DLC messages independently.

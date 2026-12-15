@@ -520,6 +520,8 @@ impl LoanScenario {
             announcement: self.announcements[0].clone(),
             policy,
             funding: None,
+            timestamps: None,
+            dlc: None,
         };
         offer.validate()?;
         Ok(offer)

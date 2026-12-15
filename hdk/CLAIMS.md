@@ -1,6 +1,6 @@
 # Give one recipient a single agreed payment
 
-A liquidator usually needs the right to collect one payout. The two parties can give them a small **HDKC claim** for a particular named exit. It contains both parties' signatures, the exact transaction, one script proof and only the selected oracle commitments. A named quorum or an explicit [price band](BANDS.md) works. Numeric prefix exits and height refunds require a [full backup](RECOVERY.md).
+A liquidator usually needs the right to collect one payout. The two parties can give them a small **HDKC claim** for a particular named exit. It contains both parties' signatures, the exact transaction, one script proof and only the selected oracle commitments. A named quorum or an explicit [price band](BANDS.md) works. A claim for a timed outcome preserves its Unix locktime. Check chain median time past before broadcast. Numeric prefix exits and both kinds of refunds require a [full backup](RECOVERY.md).
 
 The claim includes the event, label, contract ID, collateral outpoint and **every output of this exit**, including a borrower's change or a fee anchor. It omits the other destinations, other event commitments, funding inputs and full announcements. Anyone with the file and a matching receipt can broadcast the agreed payout. Only the designated recipients can spend their keyed outputs.
 

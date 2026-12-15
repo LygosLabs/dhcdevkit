@@ -24,7 +24,7 @@ impl VerifiedContract {
     /// Build the exact timelocked transaction. The chain determines maturity.
     pub fn timeout(&self) -> Result<Transaction, ContractError> {
         let t = &self.archive.offer.terms;
-        if t.timeout.is_none() {
+        if self.offer().refund().is_none() {
             return Err(ContractError::TimeoutUnavailable);
         }
         Ok(self.materialize(t.outcomes.len(), &[]))

@@ -97,7 +97,7 @@ Settlement requires opening the bundle into a `RecoveredContract` with an extern
 
 * The 32-byte embedded SHA-256 trailer on each bundle and fragment detects accidental corruption or truncation during storage or transfer (including bit flips in funding transaction witness bytes). It is **not** a signature or MAC: anyone who alters a bundle can recompute the trailer.
 * The optional external SHA-256 pin (`OpenAnchor::with_sha256`) verifies byte identity against a digest the user recorded separately. It does **not** prove who originally created the bundle, whether the contract terms were approved, or whether the funding coin is confirmed, unspent, or unaffected by a reorg.
-* Checking that the funding transaction is confirmed on your node's active chain, that output 0 is still unspent, that a timeout height is mature, and that no competing spend or cooperative splice has confirmed remains the caller's responsibility.
+* Checking that the funding transaction is confirmed on your node's active chain, that output 0 is still unspent, that the chain has reached the required height or passed the required median time, and that no competing spend or cooperative splice has confirmed remains the caller's responsibility.
 
 ### Storage and witness limits
 

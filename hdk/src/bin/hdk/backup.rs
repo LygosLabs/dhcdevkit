@@ -198,7 +198,7 @@ impl Recover {
                     "offer_id": hex::encode(recovered.offer_id()),
                     "outpoint": recovered.outpoint().to_string(),
                     "collateral_sats": recovered.collateral().value.to_sat(),
-                    "exits": recovered.ready().offer().terms.exit_count(),
+                    "exits": recovered.ready().offer().exit_count(),
                     "sha256": hex::encode(recovered.bundle().sha256()?),
                     "chain_state_verified": false,
                 })

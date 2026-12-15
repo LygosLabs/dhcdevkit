@@ -159,6 +159,7 @@ export interface SignedFundingVerificationBoundary {
     readonly lenderExitSignatures: true;
     readonly borrowerExitSignatures: true;
     readonly jointSpendSignatures: boolean;
+    readonly dlcFundingSignatures: boolean;
     readonly walletInputWitnesses: boolean;
     readonly fundingTxSignatures: true;
     readonly p2mrTreeAndSighashes: true;
@@ -257,6 +258,11 @@ export interface VerifiedOffer {
   readonly exitCount: number;
   readonly outcomeLabels: readonly string[];
   readonly timeoutHeight: number | null;
+  /** Unix seconds or zero for immediate oracle exits. */
+  readonly outcomeTime: number;
+  /** Unix seconds for a timestamped refund, otherwise null. */
+  readonly refundTime: number | null;
+  readonly dlc: { readonly contract_id: string; readonly keys: readonly [string, string] } | null;
   readonly exits: readonly PlannedExitSummary[];
   readonly verificationBoundary: VerificationBoundary;
 }
@@ -278,6 +284,11 @@ export interface VerifiedAccept {
   readonly exitCount: number;
   readonly outcomeLabels: readonly string[];
   readonly timeoutHeight: number | null;
+  /** Unix seconds or zero for immediate oracle exits. */
+  readonly outcomeTime: number;
+  /** Unix seconds for a timestamped refund, otherwise null. */
+  readonly refundTime: number | null;
+  readonly dlc: { readonly contract_id: string; readonly keys: readonly [string, string] } | null;
   readonly lenderSignatureCount: number;
   readonly verificationBoundary: VerificationBoundary;
 }
@@ -301,6 +312,11 @@ export interface VerifiedContract {
   readonly exitCount: number;
   readonly outcomeLabels: readonly string[];
   readonly timeoutHeight: number | null;
+  /** Unix seconds or zero for immediate oracle exits. */
+  readonly outcomeTime: number;
+  /** Unix seconds for a timestamped refund, otherwise null. */
+  readonly refundTime: number | null;
+  readonly dlc: { readonly contract_id: string; readonly keys: readonly [string, string] } | null;
   readonly lenderSignatureCount: number;
   readonly borrowerSignatureCount: number;
   readonly verificationBoundary: VerificationBoundary;
@@ -438,6 +454,10 @@ export type SpendClassification =
       readonly height: number;
     }
   | {
+      readonly kind: "timeout";
+      readonly timestamp: number;
+    }
+  | {
       readonly kind: "splice";
       readonly successorOfferId: string;
       readonly inputIndex: number;
@@ -560,7 +580,7 @@ export interface SettledClaim {
 export interface VerifiedFundingInput extends SettledTxInputSummary {
   readonly valueSats: bigint;
   readonly scriptPubkeyHex: string;
-  readonly kind: "predecessor" | "wallet";
+  readonly kind: "predecessor" | "wallet" | "dlc";
   readonly predecessorOfferId: string | null;
 }
 

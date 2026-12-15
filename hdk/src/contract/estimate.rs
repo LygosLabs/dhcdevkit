@@ -62,7 +62,7 @@ impl Offer {
     /// and fee-bump children are separate transactions and are excluded.
     pub fn estimate(&self, borrower: Mode, lender: Mode) -> Result<Estimate> {
         let offer_id = self.id()?;
-        let count = self.terms.exit_count();
+        let count = self.exit_count();
         let b = Signature(vec![0; borrower.signature_bytes(count)?]);
         let l = Signature(vec![0; lender.signature_bytes(count)?]);
         let plan = Plan::new(self, offer_id)?;
@@ -95,7 +95,7 @@ impl Offer {
             .outcomes
             .keys()
             .map(Some)
-            .chain(self.terms.timeout.iter().map(|_| None));
+            .chain(self.refund().map(|_| None));
         let exits = labels
             .enumerate()
             .map(|(i, label)| {

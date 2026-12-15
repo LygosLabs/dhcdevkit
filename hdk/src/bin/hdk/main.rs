@@ -252,7 +252,7 @@ fn main() -> Result<ExitCode> {
             let ready = source.restore()?;
             println!(
                 "Verified {} signed exits for {}",
-                ready.archive().offer.terms.exit_count(),
+                ready.archive().offer.exit_count(),
                 ready.outpoint()
             );
         }

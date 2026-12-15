@@ -29,7 +29,7 @@ fi
   done
   RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked --all-features
 )
-for project in hdk-bdk examples/ddk dhc-peer; do
+for project in hdk-bdk hdk-ddk examples/ddk dhc-peer; do
   (cd "$project" && CARGO_TARGET_DIR="$PWD/target" cargo test --locked)
 done
 for project in hdk-js dhc-verify hdk-desk; do

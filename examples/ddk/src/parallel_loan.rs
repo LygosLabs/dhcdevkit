@@ -18,9 +18,9 @@
 //!   `exit_fee_sats` from `locked_sats`, so delivering identical net payouts requires
 //!   `locked_sats = principal_sats + exit_fee_sats`.
 //! - **Timeout / refund**: DDK mandates `refund_locktime` (here a Unix timestamp checked against
-//!   `event_maturity_epoch` and `now_unix`) and puts `cet_locktime` on every CET. HDK makes
-//!   timeout optional (`Option<Timeout>`), enforces it as an absolute block height (`OP_CLTV`)
-//!   with zero locktime on oracle outcome exits, and never infers timeout from maturity.
+//!   `event_maturity_epoch` and `now_unix`) and puts `cet_locktime` on every CET. This comparison
+//!   uses HDK's optional block-height timeout with immediately eligible outcomes. The native
+//!   upgrade example inherits the original DDK Unix locktimes for outcomes and refunds.
 //! - **Funding authorization order**: DDK includes the borrower's funding witness inside `SignDlc`
 //!   before finalization. HDK carries exit signatures only in `Accept` and `Sign`, pins an
 //!   independently reviewed `offer_id`, persists and reloads saved replies across restarts
@@ -388,12 +388,20 @@ pub struct DdkLoanRun {
 }
 
 impl DdkLoanRun {
+    /// Public test vectors only. The upgrade step needs these keys without
+    /// instantiating the fixture oracle or recreating old attestations.
+    pub fn synthetic_funding_keys() -> Result<(ZkpSecretKey, ZkpSecretKey)> {
+        Ok((
+            ZkpSecretKey::from_slice(&[0x31; 32])?,
+            ZkpSecretKey::from_slice(&[0x32; 32])?,
+        ))
+    }
+
     /// Execute the full DDK 2.0.0-rc.11 stateless external-signer lifecycle offline.
     pub fn execute(spec: &LoanSpec) -> Result<Self> {
         let secp = Secp256k1::new();
         let oracle = DdkOracle::synthetic(spec)?;
-        let borrower_funding_sk = ZkpSecretKey::from_slice(&[0x31; 32])?;
-        let lender_funding_sk = ZkpSecretKey::from_slice(&[0x32; 32])?;
+        let (borrower_funding_sk, lender_funding_sk) = Self::synthetic_funding_keys()?;
         let borrower_funding_pk = borrower_funding_sk.public_key(&secp);
         let lender_funding_pk = lender_funding_sk.public_key(&secp);
 

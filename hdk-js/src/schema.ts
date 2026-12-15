@@ -460,11 +460,11 @@ function normalizeTerms(value: unknown, path: string): Terms {
 }
 
 export function normalizeOffer(value: unknown, path = "$"): Offer {
-  const obj = readObjectEntries(value, path, ["policy", "funding"]);
+  const obj = readObjectEntries(value, path, ["policy", "funding", "timestamps", "dlc"]);
   checkFields(
     obj,
     ["terms", "borrower", "lender", "announcement"],
-    ["policy", "funding"],
+    ["policy", "funding", "timestamps", "dlc"],
     path,
   );
   let out: Offer = {
@@ -478,6 +478,29 @@ export function normalizeOffer(value: unknown, path = "$"): Offer {
   }
   if (obj.has("funding")) {
     out = { ...out, funding: normalizeFunding(obj.get("funding"), `${path}.funding`) };
+  }
+  if (obj.has("timestamps")) {
+    const at = `${path}.timestamps`;
+    const t = readObjectEntries(obj.get("timestamps"), at);
+    checkFields(t, ["outcome_time", "refund_time", "refund_outputs"], [], at);
+    out = { ...out, timestamps: {
+      outcome_time: normalizeUint32(t.get("outcome_time"), `${at}.outcome_time`),
+      refund_time: normalizeUint32(t.get("refund_time"), `${at}.refund_time`),
+      refund_outputs: normalizeOutputs(t.get("refund_outputs"), `${at}.refund_outputs`),
+    } };
+  }
+  if (obj.has("dlc")) {
+    const at = `${path}.dlc`;
+    const source = readObjectEntries(obj.get("dlc"), at);
+    checkFields(source, ["contract_id", "keys"], [], at);
+    const keys = normalizeHexArray(source.get("keys"), `${at}.keys`);
+    if (keys.length !== 2 || !keys.every((k) => /^0[23][0-9a-f]{64}$/.test(k)) || keys[0]! >= keys[1]!) {
+      throw new HdkWireError("INVALID_KEY", "Expected two distinct sorted compressed DLC keys", at);
+    }
+    out = { ...out, dlc: {
+      contract_id: normalizeHex(source.get("contract_id"), `${at}.contract_id`, 32),
+      keys: [keys[0]!, keys[1]!],
+    } };
   }
   return out;
 }

@@ -438,3 +438,76 @@ fn oversized_stateless_archive_is_detected_before_signing() -> Result<()> {
     assert!(Mode::Stateful.signature_bytes(1025).is_err());
     Ok(())
 }
+
+#[test]
+fn timestamp_schedule_checks_units_maturity_and_refund_without_a_dlc() -> Result<()> {
+    use contract::{Timestamps, spend::Spend};
+    let (mut offer, lender, borrower) = setup(true)?;
+    let original = offer.id()?;
+    let mut times = Timestamps {
+        outcome_time: 500_000_000,
+        refund_time: u32::MAX,
+        refund_outputs: offer.terms.timeout.as_ref().unwrap().outputs.clone(),
+    };
+    assert!(offer.clone().with_timestamps(times.clone()).is_err());
+    offer.terms.timeout = None;
+    for (outcome_time, refund_time) in [
+        (0, 499_999_999),
+        (1, u32::MAX),
+        (500_000_000, 500_000_000),
+        (1_800_000_000, 1_700_000_000),
+    ] {
+        assert!(
+            offer
+                .clone()
+                .with_timestamps(Timestamps {
+                    outcome_time,
+                    refund_time,
+                    ..times.clone()
+                })
+                .is_err()
+        );
+    }
+    let immediate = offer.clone().with_timestamps(Timestamps {
+        outcome_time: 0,
+        ..times.clone()
+    })?;
+    assert_eq!(immediate.outcome_lock_time().to_consensus_u32(), 0);
+    let signed = offer.clone().with_timestamps(times.clone())?;
+    times.refund_outputs[0].value += Amount::ONE_SAT;
+    assert!(offer.with_timestamps(times).is_err());
+    let pin = signed.id()?;
+    assert_ne!(pin, original);
+    assert!(accept_request(&immediate, pin).is_err());
+    let request = accept_request(&signed, pin)?;
+    assert_eq!(signed.exit_count(), 3);
+    let locks = request
+        .exits()
+        .map(|(_, tx)| {
+            assert!(!tx.input[0].sequence.is_final());
+            tx.lock_time.to_consensus_u32()
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(locks, [500_000_000, 500_000_000, u32::MAX]);
+    let accept = request.sign(lender)?;
+    let sign = sign_request(&signed, pin, &accept)?.sign(borrower)?;
+    let ready = contract::verify_signed_contract(
+        Archive {
+            offer: signed,
+            accept,
+            sign,
+        },
+        pin,
+    )?;
+    let refund = ready.timeout()?;
+    assert_eq!(
+        ready.identify_spend(&refund, None)?,
+        Spend::TimedRefund {
+            timestamp: u32::MAX
+        }
+    );
+    let mut changed = refund.clone();
+    changed.lock_time = bitcoin::absolute::LockTime::from_time(u32::MAX - 1)?;
+    assert!(ready.identify_spend(&changed, None).is_err());
+    Ok(())
+}

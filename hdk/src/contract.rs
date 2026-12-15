@@ -13,6 +13,8 @@
 //! 5. Recover with [VerifiedContract::restore_pinned] and assemble an agreed
 //!    exit using [events::Receipt::settle]. No signing key is needed for that exit.
 //!
+//! Use [upgrade::DlcPredecessor] to move an existing two-party DLC directly
+//! into a timestamped DHC. Both old funding keys authorize the move.
 //! [crate::exchange] adds resumable delivery around the same operations.
 //! Loan servicing decisions remain with the application.
 
@@ -40,13 +42,16 @@ pub mod funding;
 pub mod position;
 pub mod review;
 pub mod spend;
+mod timestamps;
 pub mod tracker;
+pub mod upgrade;
 pub mod wallet;
 
 pub use accept::accept_offer;
 pub use create::create_offer;
 pub use error::{CoinMismatch, ContractError};
 pub use sign::sign_accept;
+pub use timestamps::Timestamps;
 pub use types::{
     Accept, Archive, CreateOfferParams, Offer, PartyKeys, Reserve, Sign, Terms, Timeout,
 };

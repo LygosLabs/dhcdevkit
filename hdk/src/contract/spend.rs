@@ -42,6 +42,11 @@ pub enum Spend {
         /// Agreed absolute lock time. Check chain maturity separately.
         height: u32,
     },
+    /// A timestamp-locked refund with no oracle condition.
+    TimedRefund {
+        /// Absolute timestamp. Check chain median time past separately.
+        timestamp: u32,
+    },
     /// Both joint keys approved the supplied successor funding transaction.
     Splice {
         /// Verified successor offer ID.
@@ -163,13 +168,13 @@ impl VerifiedContract {
                 &self.timeout()? == tx,
                 "unexpected timeout witness or transaction"
             );
-            return Ok(Spend::Timeout {
-                height: offer
-                    .terms
-                    .timeout
-                    .as_ref()
-                    .context("missing timeout")?
-                    .height,
+            return Ok(match tx.lock_time {
+                bitcoin::absolute::LockTime::Blocks(h) => Spend::Timeout {
+                    height: h.to_consensus_u32(),
+                },
+                bitcoin::absolute::LockTime::Seconds(t) => Spend::TimedRefund {
+                    timestamp: t.to_consensus_u32(),
+                },
             });
         }
         let label = offer

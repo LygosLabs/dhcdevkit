@@ -27,6 +27,9 @@ impl VerifiedContract {
             m.witness_utxo = Some(c.output.clone());
             m.sighash_type = Some(TapSighashType::All.into());
         }
+        if let Some(dlc) = &self.offer().dlc {
+            p.inputs[0].witness_script = Some(dlc.witness_script());
+        }
         Ok(p)
     }
 
@@ -56,6 +59,9 @@ impl VerifiedContract {
                 );
             }
             outputs.push(c.output.clone());
+        }
+        if let Some(dlc) = &self.offer().dlc {
+            dlc.check_metadata(&p.inputs[0])?;
         }
         Ok(outputs)
     }
@@ -96,6 +102,9 @@ impl VerifiedContract {
         let mut merged = local.clone();
         merged.combine(remote)?;
         self.check_psbt(&merged)?;
+        if let Some(dlc) = &self.offer().dlc {
+            dlc.verified_witness(&merged, self.inputs()?[0].output.value, true)?;
+        }
         *local = merged;
         Ok(())
     }

@@ -168,11 +168,17 @@ impl Claim {
             commitments.iter().all(|h| hashes.insert(*h)),
             "duplicate or empty opening commitment"
         );
-        let mut condition = events::condition_script(
+        let body: Transaction = deserialize(&f[9])?;
+        ensure!(
+            body.lock_time == absolute::LockTime::ZERO || body.lock_time.is_block_time(),
+            "invalid claim outcome locktime"
+        );
+        let mut condition = super::context::time_guard(body.lock_time);
+        condition.extend(events::condition_script(
             threshold,
             commitments.len(),
             commitments.iter().map(|&h| [h]),
-        );
+        ));
         condition.extend(profile.pair(&keys[0].0, &keys[1].0));
         let script = bind_script(id, condition);
         let control = f[8].to_vec();
@@ -189,11 +195,10 @@ impl Claim {
             p2mr::program(root) == coin.script_pubkey,
             "claim does not belong to this coin"
         );
-        let body: Transaction = deserialize(&f[9])?;
         ensure!(
             outpoint.vout == 0
                 && !outpoint.is_null()
-                && body == spend(outpoint, body.output.clone(), absolute::LockTime::ZERO),
+                && body == spend(outpoint, body.output.clone(), body.lock_time),
             "wrong claim transaction"
         );
         ensure!(coin.value <= Amount::MAX_MONEY, "invalid collateral");

@@ -209,7 +209,7 @@ export function getOfferOracles(
 
 /** Number of pre-signed exit transactions required from each party (outcomes + optional timeout). */
 export function getExitCount(offer: Offer): number {
-  return offer.terms.outcomes.size + (offer.terms.timeout !== null ? 1 : 0);
+  return offer.terms.outcomes.size + (offer.terms.timeout !== null || offer.timestamps ? 1 : 0);
 }
 
 /** Build the exact 65-byte BackupAck signing preimage `[roleByte, ...offerId, ...archiveSha256]`. */
@@ -374,6 +374,20 @@ export async function reviewOffer(offerInput: Offer | OfferInput): Promise<Offer
 
   const { terms, borrower, lender } = offer;
 
+  if (offer.dlc) {
+    const [a, b] = offer.dlc.keys;
+    const script = hexToBytes(`5221${a}21${b}52ae`);
+    const expected = "0020" + bytesToHex(await sha256(script));
+    if (!offer.timestamps || offer.policy?.bits != null ||
+        offer.funding?.inputs[0]?.output.script_pubkey !== expected) {
+      issues.push({
+        code: "INVALID_DLC_SOURCE",
+        path: "$.dlc",
+        message: "Expected timestamped named exits and the exact 2-of-2 DLC funding input",
+      });
+    }
+  }
+
   // 1. Key separation across parties and all oracles
   const seenKeys = new Map<string, string>();
   const registerKey = (key: string, path: string): void => {
@@ -514,7 +528,7 @@ export async function reviewOffer(offerInput: Offer | OfferInput): Promise<Offer
         seenInputs.add(parsedOutpoint.outpoint);
       }
       const classified = classifyScriptPubkey(inp.output.script_pubkey);
-      if (!classified.isSupportedFundingInputScript) {
+      if (!classified.isSupportedFundingInputScript && !(i === 0 && offer.dlc && classified.scriptType === "p2wsh")) {
         issues.push({
           code: "UNSUPPORTED_FUNDING_INPUT_SCRIPT",
           path: `${inpPath}.output.script_pubkey`,
@@ -689,6 +703,7 @@ export async function reviewOffer(offerInput: Offer | OfferInput): Promise<Offer
     reviewedOutcomes.push({
       exitIndex,
       label,
+      lockTime: offer.timestamps?.outcome_time ?? 0,
       numericRange: numericIntervals.get(label) ?? null,
       outputs: checked.reviewed,
       totalPayoutSats: checked.totalPayoutSats,
@@ -700,24 +715,33 @@ export async function reviewOffer(offerInput: Offer | OfferInput): Promise<Offer
 
   // Review optional timeout
   let reviewedTimeout: ReviewedTimeout | null = null;
-  if (terms.timeout !== null) {
-    if (terms.timeout.height < 1 || terms.timeout.height > LOCKTIME_HEIGHT_MAX) {
-      issues.push({
-        code: "INVALID_TIMEOUT_HEIGHT",
-        path: "$.terms.timeout.height",
-        message: `Timeout block height must be in 1..${LOCKTIME_HEIGHT_MAX}, got ${terms.timeout.height}`,
-      });
-    }
+  const times = offer.timestamps;
+  if (times && (terms.timeout || (times.outcome_time !== 0 && times.outcome_time <= LOCKTIME_HEIGHT_MAX)
+      || times.refund_time <= LOCKTIME_HEIGHT_MAX || times.refund_time <= times.outcome_time)) {
+    issues.push({
+      code: "INVALID_TIMESTAMP_SCHEDULE",
+      path: "$.timestamps",
+      message: "Use a Unix refund time later than the outcome time, without a height timeout",
+    });
+  }
+  if (terms.timeout && (terms.timeout.height < 1 || terms.timeout.height > LOCKTIME_HEIGHT_MAX)) {
+    issues.push({
+      code: "INVALID_TIMEOUT_HEIGHT",
+      path: "$.terms.timeout.height",
+      message: `Timeout block height must be in 1..${LOCKTIME_HEIGHT_MAX}, got ${terms.timeout.height}`,
+    });
+  }
+  if (terms.timeout || times) {
     const checked = reviewOutputs(
-      terms.timeout.outputs,
-      "$.terms.timeout.outputs",
+      times ? times.refund_outputs : terms.timeout!.outputs,
+      times ? "$.timestamps.refund_outputs" : "$.terms.timeout.outputs",
       terms.locked_sats,
       terms.exit_fee_sats,
       issues,
     );
     reviewedTimeout = {
       exitIndex,
-      height: terms.timeout.height,
+      ...(times ? { timestamp: times.refund_time } : { height: terms.timeout!.height }),
       outputs: checked.reviewed,
       totalPayoutSats: checked.totalPayoutSats,
       feeSats: checked.feeSats,
@@ -807,8 +831,8 @@ export async function reviewOffer(offerInput: Offer | OfferInput): Promise<Offer
       "Canonical Offer ID derivation (SHA-256 with domain 'hdk/regtest/offer/v1\\0')",
       "Distinct party and oracle public keys (48-byte lowercase hex)",
       "Collateral, exit fee, output conservation, and MAX_MONEY satoshi bounds (exact bigint)",
-      "Explicit funding plan input uniqueness, script types (P2WPKH/P2TR/P2MR), and balance",
-      "Timeout block height locktime range (1..499999999) and output conservation",
+      "Explicit funding plan input uniqueness, script types (P2WPKH/P2TR/P2MR or a declared 2-of-2 DLC), and balance",
+      "Block-height or Unix timestamp locktime bounds and output conservation",
       "Oracle quorum bounds (1..16 oracles, 1..n threshold), numeric prefix cover, and witness item budget (<= 208)",
       "Announcement commitment label completeness, cross-oracle uniqueness, and non-empty-hash check",
       "Announcement signature stateless SHRINCS byte-length/framing syntax (5777 bytes, 0xff prefix)",

@@ -7,7 +7,7 @@ import {
   required,
 } from "./verify.js";
 
-import { overview, quoteLabel } from "./summary.js";
+import { overview, quoteLabel, refundDescription } from "./summary.js";
 import { stages, bytes, walkthrough } from "./walkthrough.js";
 
 const el = (id) => document.getElementById(id);
@@ -22,6 +22,7 @@ const names = {
   exitFeeSats: "Exit fee",
   parties: "Participant keys",
   funding: "Funding plan",
+  dlc: "Previous DLC and funding keys",
   exits: "Payouts and locktimes",
   bits: "Numeric bit width",
   profile: "Profile",
@@ -101,7 +102,7 @@ function payoutReview(check) {
   );
   for (const match of check.matches.slice(0, 24)) {
     const name =
-      match.label === null ? "Timeout at height " + match.lockTime : quoteLabel(match.label);
+      match.label === null ? refundDescription(match.lockTime) : quoteLabel(match.label);
     row(part, name + " · output " + match.output, sats(match.sats));
   }
   if (check.matches.length > 24)
@@ -144,7 +145,7 @@ function renderUpdate({ prior, previousSats, nextSats, collateralDeltaSats }, ac
       ")",
   );
   const labels = (values) =>
-    values.map((x) => (x === null ? "height timeout" : quoteLabel(x))).join(", ");
+    values.map((x) => (x === null ? "refund" : quoteLabel(x))).join(", ");
   for (const p of prior) {
     row(box, "Previous contract · input " + p.input + " · " + sats(p.lockedSats), p.offerId);
     row(
@@ -189,7 +190,7 @@ function renderUpdate({ prior, previousSats, nextSats, collateralDeltaSats }, ac
       String(p.menu.changed.filter((m) => m.amountsChanged).length),
     );
     if (p.menu.changed.some((m) => m.lockTimeChanged))
-      node("p", "The timeout height changed.", box, "bad");
+      node("p", "An exit locktime changed.", box, "bad");
   }
   node(
     "p",
@@ -249,7 +250,7 @@ function renderEvidence(e, addresses) {
           "Input " +
             input.index +
             " · " +
-            (input.kind === "wallet" ? "Wallet" : "Previous contract"),
+            ({ wallet: "Wallet", predecessor: "Previous contract", dlc: "DLC 2-of-2" }[input.kind]),
           input.outpoint,
         );
     }
@@ -268,7 +269,7 @@ function renderEvidence(e, addresses) {
     settlement.kind === "cooperative"
       ? "Cooperative close"
       : settlement.kind === "timeout"
-        ? "Timeout at height " + settlement.lockTime
+        ? refundDescription(settlement.lockTime)
         : quoteLabel(settlement.label),
   );
   if (settlement.numericInterval)
@@ -280,7 +281,9 @@ function renderEvidence(e, addresses) {
   if (settlement.kind === "cooperative")
     row(result, "Joint signatures", "Both verified against the independent close proposal", "good");
   else if (settlement.kind === "timeout")
-    node("p", "Check the current block height before relying on a timeout.", result);
+    node("p", settlement.lockTime >= 500000000
+      ? "Check that chain median time past exceeds the refund time."
+      : "Check the current block height before relying on a timeout.", result);
   else
     row(
       result,
@@ -419,7 +422,7 @@ function render(r, demo, wrong, step) {
     const d = node("details", null, payouts);
     const title =
       exit.kind === "timeout"
-        ? "Timeout at height " + exit.lockTime
+        ? refundDescription(exit.lockTime)
         : "Outcome " + quoteLabel(exit.label);
     const summary = node("summary", (matches.has(i) ? "✓ Your payout · " : "") + title, d);
     if (matches.has(i) && matches.size === 1) d.open = true;
@@ -492,6 +495,7 @@ async function extraFiles() {
   for (const field of [
     "exchange",
     "pins",
+    "dlcFunding",
     "funding",
     "receipt",
     "exit",

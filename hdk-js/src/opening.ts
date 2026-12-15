@@ -654,19 +654,22 @@ export async function verifyReceipt(
   }
 
   if (receipt.kind === "timeout") {
-    if (offer.terms.timeout === null) {
+    const times = offer.timestamps;
+    if (offer.terms.timeout === null && !times) {
       throw new HdkOpeningError("NO_TIMEOUT_AGREED", "Offer does not define a timeout exit");
     }
     return {
       kind: "timeout",
       label: null,
       exitIndex: offer.terms.outcomes.size,
-      outputs: offer.terms.timeout.outputs,
+      outputs: times ? times.refund_outputs : offer.terms.timeout!.outputs,
       matchedOracles: [],
       threshold: 0,
-      timeoutHeight: offer.terms.timeout.height,
+      ...(times ? { timeoutTimestamp: times.refund_time } : { timeoutHeight: offer.terms.timeout!.height }),
       verificationBoundary: makeVerificationBoundary([
-        `Offer includes a timeout exit at block height ${offer.terms.timeout.height} (chain height maturity is NOT verified)`,
+        times
+          ? `Refund time ${times.refund_time} requires a separate chain median time past check`
+          : `Offer includes a timeout exit at block height ${offer.terms.timeout!.height} (chain height maturity is NOT verified)`,
       ]),
     };
   }

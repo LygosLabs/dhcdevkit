@@ -251,7 +251,7 @@ impl Demo {
         let offer = &final_loan.archive().offer;
         ensure!(
             offer.terms.outcomes.contains_key(&self.outcome)
-                || self.outcome == "timeout" && offer.terms.timeout.is_some(),
+                || self.outcome == "timeout" && offer.refund().is_some(),
             "invalid outcome for this menu"
         );
         fs::create_dir(&self.dir)?;
@@ -340,7 +340,7 @@ impl Demo {
         println!(
             "{:?} · {} archived exits · {} bytes of JSON",
             offer.terms.profile,
-            offer.terms.exit_count(),
+            offer.exit_count(),
             archive.len()
         );
         println!(

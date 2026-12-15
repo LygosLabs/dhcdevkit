@@ -23,7 +23,7 @@ use std::marker::PhantomData;
 pub enum Exit<'a> {
     /// Outcome label from the approved payout menu.
     Outcome(&'a str),
-    /// Height lock with no oracle condition, distinct from any outcome label.
+    /// Height or timestamp lock with no oracle condition, distinct from any outcome label.
     Timeout,
 }
 
@@ -59,7 +59,7 @@ impl<Reply> Request<'_, Reply> {
             .outcomes
             .keys()
             .map(|label| Exit::Outcome(label))
-            .chain(terms.timeout.iter().map(|_| Exit::Timeout))
+            .chain(self.offer.refund().map(|_| Exit::Timeout))
             .zip(&self.plan.exits)
     }
 }
