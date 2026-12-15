@@ -1,6 +1,6 @@
-# HDK · Discreet Hash Contract Development Kit
+# DHC Dev Kit
 
-HDK lets two parties agree on Bitcoin payouts before they fund a contract. They exchange **Offer → Accept → Sign**, verify the signed exits and acknowledge their backups. Once the chosen oracle reveals a matching opening, anyone with the corresponding signed exit can assemble the settlement. The parties can also cooperate to update or close the contract.
+DHC Dev Kit lets two parties agree on Bitcoin payouts before they fund a **Discreet Hash Contract (DHC)**. They exchange **Offer → Accept → Sign**, verify the signed exits and acknowledge their backups. Once the chosen oracle reveals a matching opening, anyone with the corresponding signed exit can assemble the settlement. The parties can also cooperate to update or close the contract.
 
 **Experimental SHRINCSnet regtest only.** Use synthetic keys and test coins. The examples discard keys. The scripts depend on experimental consensus rules. No license has been selected.
 
@@ -30,7 +30,7 @@ cargo run --locked --manifest-path examples/ddk/Cargo.toml --example parallel_lo
 | Recovering a payout from a backup or recipient claim | [Recovery desk](hdk-desk/README.md) · [Claims](hdk/CLAIMS.md) |
 | Regtest experiments | [Node setup](hdk/REGTEST.md) · [Spend recovery](tests/node/README.md) · [Cooperative signing](hdk-joint-lab/README.md) |
 
-The libraries and applications share this checkout. Each crate or application keeps its own manifest and lockfile. The Rust SDK builds independently.
+The libraries and applications share this checkout. Each crate or application keeps its own manifest and lockfile. The Rust SDK (HDK) builds independently and is imported as `hdk`.
 
 ## Build and check the clients
 

@@ -1,6 +1,6 @@
-# HDK · Discreet Hash Contract Development Kit
+# DHC Dev Kit · Rust SDK
 
-HDK is an experimental Rust library for two-party contracts on [SHRINCSnet regtest](https://github.com/shrincsnet/bitcoin-dev/tree/52785a92f5cbfa7af4be66354b151d7717b0b38f). Before funding, the parties agree on the exact transactions for each outcome and sign them with SHRINCS. An independent oracle later publishes the opening for an outcome. Anyone holding that opening and a complete archive can assemble the corresponding transaction. Its payouts are already fixed.
+HDK is an experimental Rust library for building two-party Discreet Hash Contracts (DHCs) on [SHRINCSnet regtest](https://github.com/shrincsnet/bitcoin-dev/tree/52785a92f5cbfa7af4be66354b151d7717b0b38f). Before funding, the parties agree on the exact transactions for each outcome and sign them with SHRINCS. An independent oracle later publishes the opening for an outcome. Anyone holding that opening and a complete archive can assemble the corresponding transaction. Its payouts are already fixed.
 
 **Local alpha 0.2.0-alpha.3 · test coins only.** The examples discard keys. Never fund their outputs. The experimental rules do not apply on Bitcoin mainnet. No license has been selected and the crate has not been published. No redistribution permission is granted by this preview.
 
