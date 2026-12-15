@@ -2,7 +2,7 @@
 
 Two parties can agree on a set of Bitcoin payouts, fund one output, and settle later even if one party goes offline. DHC Dev Kit is an experimental implementation of **Discreet Hash Contracts (DHCs)** using SHRINCS signatures and hash-based oracle commitments.
 
-**SHRINCSnet regtest only.** Use disposable keys and test coins. The examples discard keys and depend on experimental consensus rules. Never send real funds to these scripts.
+**Run the SDK on SHRINCSnet regtest only.** Use disposable keys and test coins. The examples discard keys and depend on experimental consensus rules. Never send real funds to these scripts.
 
 [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Report a security concern](SECURITY.md) · [MIT License](LICENSE)
 
@@ -13,6 +13,23 @@ Two parties can agree on a set of Bitcoin payouts, fund one output, and settle l
 3. The oracle publishes the secret matching one hash. Anyone with that opening and the corresponding signed exit can assemble the settlement once eligible. The parties can also agree to update or close the contract together.
 
 A unilateral oracle spend reveals the opening. Someone with the public announcement can link it to an outcome. See the [privacy experiments](research/privacy/README.md) for what observers can infer and which changes are still under study.
+
+## See it on-chain
+
+One [funding transaction in block 2296](https://mempool.shrincsnet.com/tx/0206a418ffc48bfbbdd97f85308da3e6264bf5e82a1941fd0b89ac2a6f85b06f) locked 55,000 sats for each of 17 loans on the public SHRINCSnet custom signet. Follow two of those outputs through the next two blocks. The transactions used test coins, and the loan events were simulated.
+
+| Funding output | Block 2297 | Block 2298 |
+| --- | --- | --- |
+| HashCover (`vout 14`) | [Top up](https://mempool.shrincsnet.com/tx/356a363f5978476d57eafbe2fbd9aa55e0e77cc3b4525a29a10fcf0efe356831) from a 20,000-sat reserve, locking 74,343 sats after fees | [Release 73,881 sats on repayment](https://mempool.shrincsnet.com/tx/8ee356b13987f6a8457e11d53a2b27196cb822bc4d304bba3f39224589cbfed7) |
+| Typed (`vout 8`) | [Roll over cooperatively](https://mempool.shrincsnet.com/tx/25ce29e6ce6516da62fbd2bc0e8a0f21aa4c6b10adb90d8e576c1b79f188ef88), locking 53,251 sats after fees | [Liquidate the new loan](https://mempool.shrincsnet.com/tx/51e248b5bea02d5e8ee9bc8c22e1b2555895f19aa998e0076b0ac56ec525d60e) in two payouts of 36,000 and 16,738 sats |
+
+Compare three more liquidations using [Typed SHRINCS](https://mempool.shrincsnet.com/tx/79e46b944ead1e89e2104f284e7219de5e00652a7be66ed827308c6772c00a8d), [HashCover](https://mempool.shrincsnet.com/tx/d372806853d1c98627854bdebc25f7785edf59010933b9cd18411ea6e2f47e81) and [hybrid signatures](https://mempool.shrincsnet.com/tx/70542989a75cf833497e4d862985c3dffabf1a93ccc6883b5c1453ffd5ff20fa).
+
+You can replay [all eight raw transactions](hdk/fixtures/mined-transactions.json) offline. The [replay check](hdk/evidence/replay.txt) verifies Merkle paths and signatures. It does not check block inclusion.
+
+```sh
+cargo run --locked --manifest-path hdk/Cargo.toml --bin hdk -- replay
+```
 
 ## Run an exchange
 
@@ -75,8 +92,6 @@ Run these from the repository root after the client build. Each command uses dis
 | `NODESRC=/path/to/shrincsnet ./scripts/regtest.sh` | Funding, DLC upgrades, updates, settlement, wallet signatures, witness changes, reorgs and six private-tag spends | [Built experimental node](hdk/REGTEST.md), Python 3.14 and the pinned BDK fork dependencies |
 
 The [verification workflow](.github/workflows/verify.yml) runs the client, service and privacy checks on pull requests and pushes to main. On main and manual runs it also builds a pinned node and runs the isolated regtests. Its `dhc-verify-<commit>` artifact contains the self-contained HTML and CLI, the license, third-party notices and SHA-256 checksums. Use a trusted build of the expected revision. A checksum from the same download detects corruption but cannot authenticate the source.
-
-The [historical replay fixture](hdk/fixtures/mined-transactions.json) records eight public transactions from a separate SHRINCSnet custom signet. The loan labels are simulated. Replaying those records works offline.
 
 The oracle example assumes one trusted database and unencrypted test keys. The peer example authenticates processes on one Linux host. The forked BDK signer and the upstream BDK sync example are separate experiments. None of these tools enables the experimental spending rules on Bitcoin mainnet.
 
