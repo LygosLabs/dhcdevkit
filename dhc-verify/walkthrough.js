@@ -65,3 +65,29 @@ export function walkthrough(step) {
   options.requireTerms = true;
   return { frames, options, policy };
 }
+
+
+// The file picker and the example use the same verifier. A later delivery
+// spends an earlier lot even after the live loan has closed.
+export const ladderSteps = [
+  ["Funding", "200,000 test sats fund ten equal lots. Each step allows repayment or one sale.", 0],
+  ["North", "North collects the first lot. The next loan output holds 180,000 sats.", 2],
+  ["West", "West collects the second lot. The remaining 160,000 sats stay locked.", 4],
+  ["Third sale", "The third split leaves 140,000 sats locked. The 18,800-sat lot awaits collection.", 5],
+  ["Repayment", "The borrower receives 138,800 sats after fees. The sold lot remains available.", 6],
+  ["East", "East collects 17,600 sats after fees. All three lots are now accounted for.", 7],
+];
+
+export function positionSample(mode, step) {
+  const read = name => bytes(POSITION_SAMPLES[mode + "/" + name]);
+  if (mode === "disjoint") return {
+    parent: read("parent.hdk"), "parent-policy": read("parent.json"),
+    disjoint: read("successor.hdk"), policy: read("successor.json"),
+  };
+  const order = ["split-0", "payout-0", "split-1", "payout-1", "split-2", "repay", "payout-2"];
+  return {
+    ladder: read("ladder.json"), policy: read("policy.json"),
+    observed: read("funding.hex"), vout: "0",
+    spend: order.slice(0, ladderSteps[step][2]).map(name => read(name + ".hex")),
+  };
+}

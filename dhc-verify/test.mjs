@@ -197,6 +197,7 @@ function page() {
     el = (id) => document.getElementById(id);
   for (const id of [
     "docs",
+    "positionArchive", "positionPolicy", "ladderFunding", "ladderSpends", "positionParent", "parentPolicy",
     "exchange",
     "pins",
     "policy",
@@ -1341,4 +1342,151 @@ test("CLI and browser enforce --target hashstone and preserve legacy default", a
   el("pins").files = [];
   assert.equal(await run(), "match", el("status").textContent);
   assert.ok(!el("report").textContent.includes("Target compatibility"));
+});
+
+const ladderInput = (file) => readFileSync("test/ladder/" + file);
+const pairInput = (file) => readFileSync("test/disjoint/" + file);
+const positionCli = (...args) =>
+  spawnSync(process.execPath, ["dist/dhc-verify.mjs", ...args], { encoding: "utf8" });
+const replay = (...args) =>
+  spawnSync("bash", ["test/ladder/replay.sh", ...args], { encoding: "utf8" });
+
+test("public ladder replay checks three isolated lots including collection after repayment", () => {
+  const result = replay();
+  assert.equal(result.status, 0, result.stderr);
+  const r = JSON.parse(result.stdout);
+  assert.equal(r.verdict, "match");
+  assert.equal(r.outpoint, "8e36f9a5c6447197cf6a06bcc5781ba5721b8ef0d61a54e17ec06ddcdbfa44e9:0");
+  assert.equal(r.signaturesPerParty, 50);
+  assert.equal(r.stages.length, 10);
+  assert.equal(r.stages[9].continuation, null);
+  assert.equal(r.stages[2].continuation.sats, "140000");
+  assert.deepEqual(r.history.map(({ txid }) => txid), [
+    "43242e410770175c64011ccf70507dac7768efa1bc1be3fc8f5558d987c04587",
+    "1ff78787ac3ba1afd344cc3ef72ec8c4d62c59f7add8b7f063e34ad5e691aeb8",
+    "7a003b5f807cf0fc027bc791270c92102273d788a2de67b11d56e32d5e057f47",
+    "2bd3d41e23e3ac4c77cba8d50447722677ca023eaadb9341365a08a4e444ff34",
+    "8b14136fa57494600bec35c83b076786ebf8fda83c42781e8f2c8597dbbc467e",
+    "75cb3a44f6939418eb9df43433d56b35bf8b1a917c3288c57de226816afc7ce6",
+    "e2b8cd33c5c701283796fa9facfb177a142cd9a765d6b4f15241b8dae18ae3a2",
+  ]);
+  assert.deepEqual(r.history.filter(h => h.spend.kind === "delivery")
+    .map(h => [h.spend.buyer, h.outputs[0].sats]),
+    [["north", "17600"], ["west", "17600"], ["east", "17600"]]);
+  assert.equal(r.history[5].outputs[0].sats, "138800");
+  assert.deepEqual([r.remainingSats, r.uncollected], ["0", []]);
+  assert.match(replay("--summary").stdout, /delivery 3 east/);
+  const checked = JSON.parse(replay("--target", "hashstone").stdout);
+  assert.equal(checked.target.name, "hashstone");
+  assert.equal(checked.target.fundingWitnessesVerified, false);
+  for (const flags of [["--target"], ["--target", "other"], ["--target", "hashstone", "--target", "hashstone"]])
+    assert.equal(replay(...flags).status, 1);
+  for (const option of [["--vout", "1"], ["--require-backups"], ["--parent", "example.hdk"]])
+    assert.equal(replay(...option).status, 1);
+});
+
+test("ladder review rejects substituted terms, disconnected histories and bad witnesses", () => {
+  const signed = ladderInput("ladder.json"), policy = ladderInput("policy.json");
+  const tx = (name) => ladderInput(name + ".hex").toString().trim();
+  const verify = (history = [], reference = policy, coin = tx("funding"), vout = 0) =>
+    verifier.reviewLadder(signed, reference, coin, vout, history);
+  assert.equal(verify().remainingSats, "200000");
+  const split = tx("split-0"), next = tx("split-1");
+  assert.equal(verify([next, split]).remainingSats, "160000");
+  assert.throws(() => verify([], policy, tx("repay")));
+  assert.throws(() => verify([], policy, tx("funding"), 1));
+  for (const spends of [[split, split], [next], [tx("payout-0")], [split, corrupt(next.slice(0, -8)) + next.slice(-8)]])
+    assert.throws(() => verify(spends));
+  for (const mutate of [
+    p => p.oracle = wrong,
+    p => p.repay_fee_sat++,
+    p => p.borrower = wrong,
+    p => p.delivery.buyers.north = corrupt(p.delivery.buyers.north),
+    p => delete p.delivery.buyers.east,
+  ]) {
+    const changed = JSON.parse(policy);
+    mutate(changed);
+    assert.throws(() => verify([], Buffer.from(JSON.stringify(changed))));
+  }
+});
+
+test("two-event top-up review binds both approved policies and preserves each old payment", () => {
+  const original = pairInput("parent.hdk"), updated = pairInput("successor.hdk");
+  const before = pairInput("parent.json"), after = pairInput("successor.json");
+  const r = verifier.reviewDisjoint(original, before, updated, after);
+  assert.deepEqual(r.rows.find(x => x.row === "old/buyer-1").outputs.map(o => o.sats),
+    ["100000000", "20000000"]);
+  assert.equal(r.rows.find(x => x.row === "new/buyer-1").outputs[0].sats, "120000000");
+  assert.notEqual(r.before.eventId, r.after.eventId);
+  assert.throws(() => verifier.reviewDisjoint(updated, before, original, after));
+  for (const field of ["offerId", "eventId", "lockedSats"]) {
+    const changed = JSON.parse(before);
+    changed[field] = corrupt(changed[field]);
+    assert.throws(() => verifier.reviewDisjoint(original, Buffer.from(JSON.stringify(changed)), updated, after));
+  }
+  const args = ["--disjoint", "test/disjoint/successor.hdk", "--policy", "test/disjoint/successor.json",
+    "--parent", "test/disjoint/parent.hdk", "--parent-policy", "test/disjoint/parent.json"];
+  assert.deepEqual(JSON.parse(positionCli(...args).stdout), r);
+  const typed = positionCli(...args, "--target", "hashstone");
+  assert.equal(typed.status, 1);
+  assert.match(typed.stderr, /hashstone.*Typed/);
+  assert.equal(positionCli(...args.slice(0, -2)).status, 1);
+  assert.equal(positionCli(...args, "--spend", "test/ladder/repay.hex").status, 1);
+});
+
+test("offline HTML keeps outstanding lots visible across repayment and clears stale agreement results", async () => {
+  const { el, event, run, status } = page();
+  // Domino does not implement HTMLSelectElement.value in all releases.
+  Object.defineProperty(el("reviewMode"), "value", { writable: true, value: "ladder" });
+  event("reviewMode", "change");
+  const attach = (id, input, ...names) => {
+    el(id).files = names.map(name => new File([input(name)], name));
+    event(id, "change");
+  };
+  el("ladderVout").value = "0";
+  attach("positionArchive", ladderInput, "ladder.json");
+  attach("positionPolicy", ladderInput, "policy.json");
+  attach("ladderFunding", ladderInput, "funding.hex");
+  attach("ladderSpends", ladderInput, "repay.hex", "split-2.hex", "split-0.hex", "split-1.hex");
+  assert.equal(await run(), "match", el("status").textContent);
+  assert.match(el("report").textContent, /Lots without a collection3/);
+  assert.match(el("report").textContent, /138,800 sats/);
+  el("reviewMode").value = "disjoint";
+  event("reviewMode", "change");
+  assert.equal(status(), "idle");
+  assert.equal(el("report").textContent, "");
+  attach("positionArchive", pairInput, "successor.hdk");
+  attach("positionPolicy", pairInput, "successor.json");
+  attach("positionParent", pairInput, "parent.hdk");
+  attach("parentPolicy", pairInput, "parent.json");
+  assert.equal(await run(), "match", el("status").textContent);
+  assert.match(el("report").textContent, /100,000,000 sats \+ 20,000,000 sats/);
+  attach("parentPolicy", pairInput, "successor.json");
+  assert.equal(await run(), "error");
+  assert.equal(el("report").textContent, "");
+});
+
+test("the embedded ladder walks from a funded balance through a late collection using no user files", async () => {
+  const { el, event, run } = page();
+  Object.defineProperty(el("reviewMode"), "value", { writable: true, value: "ladder" });
+  event("reviewMode", "change");
+  assert.equal(await run("positionDemo"), "match", el("status").textContent);
+  assert.match(el("status").textContent, /Synthetic example/);
+  for (const [step, balance, lots] of [
+    [1, "180,000", 0], [2, "160,000", 0], [3, "140,000", 1], [4, "0", 1], [5, "0", 0],
+  ]) {
+    assert.equal(await run("step-" + step), "match", el("status").textContent);
+    assert.ok(el("report").textContent.includes("Collateral left in supplied history" + balance + " sats"));
+    assert.ok(el("report").textContent.includes("Lots without a collection" + lots));
+  }
+  assert.match(el("report").textContent, /Collection · step 3 · east/);
+  assert.equal(await run(), "error"); // The example cannot stand in for a missing file.
+  el("reviewMode").value = "disjoint";
+  event("reviewMode", "change");
+  assert.equal(await run("positionDemo"), "match", el("status").textContent);
+  assert.match(el("report").textContent, /Original event/);
+  el("target").value = "hashstone";
+  event("target", "change");
+  assert.equal(await run("positionDemo"), "error");
+  assert.match(el("status").textContent, /hashstone.*Typed/);
 });

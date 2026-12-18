@@ -19,7 +19,7 @@ function check(condition, error) {
 }
 
 const text = new TextDecoder("utf-8", { fatal: true });
-function hexFile(bytes, name) {
+export function hexFile(bytes, name) {
   check(bytes instanceof Uint8Array && bytes.length <= MAX_FRAME_SIZE, "Expected a " + name + " file.");
   const value = text.decode(bytes).trim();
   check(

@@ -3,6 +3,8 @@ import wasmInit, {
   identify_spend_with_funding_tx,
   initSync as wasmInitSync,
   inspect_funding_tx,
+  review_ladder,
+  review_disjoint,
   regtest_address,
   regtest_script,
   restore_with_coin,
@@ -824,6 +826,30 @@ export const syncVerifier = {
         consensusTxSerialization: true,
       }),
     );
+  },
+
+  reviewLadder(archive, policy, funding, vout, spends = []) {
+    if (!Number.isInteger(vout) || vout < 0 || vout > 0xffffffff)
+      throw new HdkWasmError("INVALID_INPUT", "Supply the observed output index.");
+    if (!Array.isArray(spends) || spends.length > 128 ||
+        spends.some(s => typeof s !== "string" || !EVEN_HEX_RE.test(s)))
+      throw new HdkWasmError("INVALID_INPUT", "Supply up to 128 hex transactions.");
+    return callWasmJson(() => review_ladder(
+      requireFrameBytes(archive, "ladder"),
+      requireFrameBytes(policy, "policy"),
+      normalizeTransactionBytes(funding, "funding"),
+      vout,
+      spends.join("\n"),
+    ));
+  },
+
+  reviewDisjoint(parent, parentPolicy, successor, policy) {
+    return callWasmJson(() => review_disjoint(
+      requireFrameBytes(parent, "parent"),
+      requireFrameBytes(parentPolicy, "parentPolicy"),
+      requireFrameBytes(successor, "successor"),
+      requireFrameBytes(policy, "policy"),
+    ));
   },
 
   verifyArchive(archiveFrame, approvedOfferId) {

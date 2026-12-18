@@ -14,7 +14,7 @@
     <header>
       <div class="wrap bar">
         <strong><span class="mark" aria-hidden="true">#</span> DHC Verify</strong
-        ><span class="network">HDK v1 &nbsp; / &nbsp; REGTEST</span>
+        ><span class="network">HDK &nbsp; / &nbsp; TEST COINS ONLY</span>
       </div>
     </header>
     <main class="wrap">
@@ -22,7 +22,7 @@
         <div>
           <h1>Review a contract</h1>
           <p>
-            Check signatures, oracle identity and every possible payout. All files stay on this
+            Check signatures, oracle keys and who can collect each payout. All files stay on this
             device.
           </p>
         </div>
@@ -33,6 +33,49 @@
       </div>
       <div class="workspace">
         <form id="files" autocomplete="off">
+          <label class="mode" for="reviewMode">Agreement type</label>
+          <select id="reviewMode">
+            <option value="standard">Contract or exchange</option>
+            <option value="ladder">Partial liquidation ladder</option>
+            <option value="disjoint">Top-up with two oracle events</option>
+          </select>
+          <label for="target">Compatibility target <small>Optional</small></label>
+          <select id="target">
+            <option value="">Default (all profiles)</option>
+            <option value="hashstone">Hashstone (HashCover / 0xc0 only)</option>
+          </select>
+          <p class="hint">
+            Select Hashstone to reject Typed (0xc2) contracts, predecessors and disclosed wallet paths in standard reviews. Ladders and two-event top-ups check only the agreement profiles.
+            A P2MR address hides the scripts behind it. Check payout, change and backup scripts
+            separately with the wallet.
+          </p>
+          <div id="positionFiles" hidden>
+            <button type="button" id="positionDemo">Try an example</button>
+            <p class="hint">
+              Use your own approved terms. A policy received with the agreement cannot
+              establish who you intended to pay.
+            </p>
+            <label for="positionArchive">Signed agreement</label>
+            <input id="positionArchive" type="file" />
+            <label for="positionPolicy">Approved policy · JSON</label>
+            <input id="positionPolicy" type="file" />
+            <div id="ladderFiles" hidden>
+              <label for="ladderFunding">Observed funding transaction · hex</label>
+              <input id="ladderFunding" type="file" />
+              <label for="ladderVout">Funding output index</label>
+              <input id="ladderVout" type="text" inputmode="numeric" placeholder="0" />
+              <label for="ladderSpends">Spends · hex <small>Optional</small></label>
+              <input id="ladderSpends" type="file" multiple />
+              <p class="hint">Include all parent splits in any order. A sale can be collected after repayment.</p>
+            </div>
+            <div id="disjointFiles" hidden>
+              <label for="positionParent">Original signed archive · HDK</label>
+              <input id="positionParent" type="file" />
+              <label for="parentPolicy">Original approved policy · JSON</label>
+              <input id="parentPolicy" type="file" />
+            </div>
+          </div>
+          <div id="standardFiles">
           <h2>Contract messages</h2>
           <label for="docs">HDK v1 archive or offer</label>
           <input type="file" id="docs" multiple />
@@ -59,16 +102,6 @@
           <p class="hint">
             Use a trusted oracle directory and your own agreed loan records. Copying values from
             this contract cannot establish trust.
-          </p>
-          <label for="target">Compatibility target <small>Optional</small></label>
-          <select id="target">
-            <option value="">Default (all HDK v1 profiles)</option>
-            <option value="hashstone">Hashstone (HashCover / 0xc0 only)</option>
-          </select>
-          <p class="hint">
-            Select Hashstone to reject Typed (0xc2) contracts, predecessors and wallet paths.
-            A P2MR address hides the scripts behind it. Check payout, change and backup scripts
-            separately with the wallet.
           </p>
           <label for="announcements"
             >Signed oracle announcements <small>Optional JSON</small></label
@@ -184,6 +217,7 @@
               leave the new funding transaction blank.
             </p>
           </details>
+          </div>
           <button id="submit" class="primary" type="submit">Verify contract</button>
           <button id="clear" type="button">Clear files and results</button>
         </form>
@@ -200,8 +234,8 @@
               for this loan.
             </p>
             <p>
-              The approved offer ID covers all agreed scripts, payouts, participant keys and the
-              funding plan. Review these before you save that ID.
+              Save the terms you approved independently. For a ladder, keep the policy and
+              funding outpoint. For a two-event top-up, keep both approved offer IDs and policies.
             </p>
             <p>
               Research only. No wallet, signing, broadcasting or chain lookup. This file cannot

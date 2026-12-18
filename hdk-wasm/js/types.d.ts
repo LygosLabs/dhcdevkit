@@ -633,8 +633,37 @@ export interface InspectedFundingTx {
   readonly collateralOutput: TxOutSummary;
 }
 
+/** Exact output reconstructed by the Rust position reviewer. */
+export interface PositionOutput { sats: string; script: string }
+export interface LadderReview {
+  kind: "ladder"; verdict: "match"; profile: Profile; id: string;
+  borrower: string; lender: string; oracle: string; outpoint: string;
+  funding: PositionOutput; lotSats: string; splitFeeSats: string; repayFeeSats: string;
+  signaturesPerParty: number; limits: string;
+  remainingSats: string; uncollected: Array<{outpoint: string; sats: string}>;
+  delivery: { mode: "fixed"; feeSats: string; netSats: string; buyers: Record<string, string> }
+    | { mode: "registered"; buyers: Record<string, string> };
+  stages: Array<{ step: number; collateral: string; eventId: string; winnerEventId: string;
+    repayTxid: string; splitTxid: string; repayment: PositionOutput;
+    sold: PositionOutput; continuation: PositionOutput | null }>;
+  history: Array<{ txid: string; wtxid: string; outputs: PositionOutput[];
+    spend: {kind: "repay" | "split"; step: number} | {kind: "delivery"; step: number; buyer: string} }>;
+}
+export interface DisjointReview {
+  kind: "disjoint"; verdict: "match"; profile: Profile; oracle: string;
+  before: Record<string, unknown>; after: Record<string, unknown>;
+  parentOutpoint: string; outpoint: string; funding: PositionOutput; limits: string;
+  rows: Array<{ eventId: string; row: string; label: string; outputs: PositionOutput[] }>;
+}
+
 /** Synchronous verification interface available once the WebAssembly module is initialized. */
 export interface HdkWasmVerifier {
+  /** Use independent policy bytes, an observed funding transaction and optional spends in any order. */
+  reviewLadder(archive: Uint8Array, policy: Uint8Array, funding: TransactionInput,
+    vout: number, spends?: string[]): LadderReview;
+  /** Compare both agreements with their separately pinned policies. */
+  reviewDisjoint(parent: Uint8Array, parentPolicy: Uint8Array, successor: Uint8Array,
+    policy: Uint8Array): DisjointReview;
   verifyOffer(offerFrame: Uint8Array, approvedOfferId?: DigestInput): VerifiedOffer;
   verifyAccept(
     offerFrame: Uint8Array,

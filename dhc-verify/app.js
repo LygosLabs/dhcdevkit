@@ -1,3 +1,4 @@
+import { reviewPosition, LADDER_LIMIT } from "./positions.js";
 import { createVerifierSync } from "../hdk-wasm/dist/browser.js";
 import {
   review,
@@ -8,7 +9,7 @@ import {
 } from "./verify.js";
 
 import { overview, quoteLabel, refundDescription } from "./summary.js";
-import { stages, bytes, walkthrough } from "./walkthrough.js";
+import { stages, bytes, walkthrough, ladderSteps, positionSample } from "./walkthrough.js";
 
 const el = (id) => document.getElementById(id);
 const status = el("status"),
@@ -59,22 +60,22 @@ function invalidate() {
   el("manual").hidden = el("policy").files.length > 0;
   show("idle", "Verify to review the current files and expectations.");
 }
-function showWalkthrough(step, wrong) {
+function showWalkthrough(step, steps, label, select) {
   node(
     "p",
-    "Step " + (step + 1) + " of " + stages.length + " · " + stages[step][1],
+    "Step " + (step + 1) + " of " + steps.length + " · " + steps[step][1],
     status,
     "walk-instructions",
   );
   const controls = node("div", null, status, "steps");
   controls.setAttribute("role", "group");
-  controls.setAttribute("aria-label", "Exchange steps");
-  stages.forEach(([title], i) => {
+  controls.setAttribute("aria-label", label);
+  steps.forEach(([title], i) => {
     const btn = node("button", i + 1 + " " + title, controls);
     btn.type = "button";
     btn.id = "step-" + i;
     if (i === step) btn.setAttribute("aria-current", "step");
-    btn.onclick = () => run(true, wrong, i);
+    btn.onclick = () => select(i);
   });
 }
 
@@ -334,7 +335,8 @@ function render(r, demo, wrong, step) {
   if (r.evidence.backups.required && (!r.evidence.backups.borrower || !r.evidence.backups.lender))
     node("p", "Both backup acknowledgments are required to complete this review.", status);
   if (demo) {
-    if (step !== undefined) showWalkthrough(step, wrong);
+    if (step !== undefined)
+      showWalkthrough(step, stages, "Exchange steps", i => run(true, wrong, i));
     node("p", "This example uses built-in test records. Your own files stay separate.", status);
     const toggle = node(
       "button",
@@ -553,6 +555,127 @@ async function extraFiles() {
   }
   return options;
 }
+function switchMode() {
+  const mode = el("reviewMode").value;
+  const ordinary = mode !== "ladder" && mode !== "disjoint";
+  el("standardFiles").hidden = !ordinary;
+  el("positionFiles").hidden = ordinary;
+  el("positionDemo").textContent = mode === "ladder"
+    ? "Replay three sales and repayment" : "Try a two-event top-up";
+  el("ladderFiles").hidden = mode !== "ladder";
+  el("disjointFiles").hidden = mode !== "disjoint";
+  el("submit").textContent = ordinary ? "Verify contract" : "Verify agreement";
+  invalidate();
+}
+
+async function positionFiles(mode) {
+  const selected = (id) => {
+    const f = el(id).files[0];
+    if (!f) throw new Error("Choose all required agreement and reference files.");
+    return f;
+  };
+  const archive = selected("positionArchive");
+  const policy = await load(selected("positionPolicy"));
+  if (mode === "disjoint") return {
+    disjoint: await load(archive), policy,
+    parent: await load(selected("positionParent")),
+    "parent-policy": await load(selected("parentPolicy")),
+  };
+  if (archive.size > LADDER_LIMIT) throw new Error("Ladder exceeds 32 MiB.");
+  const spend = Array.from(el("ladderSpends").files);
+  if (spend.length > 128 || spend.reduce((total, f) => total + f.size, 0) > MAX_FRAME_SIZE)
+    throw new Error("Spend history exceeds the limit.");
+  return {
+    ladder: new Uint8Array(await archive.arrayBuffer()), policy,
+    observed: await load(selected("ladderFunding")), vout: el("ladderVout").value,
+    spend: await Promise.all(spend.map(load)),
+  };
+}
+
+function renderPosition(r, exampleStep) {
+  const sample = exampleStep !== undefined;
+  show("match", sample
+    ? "Synthetic example · Agreement verified against built-in test records."
+    : "Signatures and payout rules match the supplied references.");
+  if (sample && r.kind === "ladder")
+    showWalkthrough(exampleStep, ladderSteps, "Public test loan", i => runPosition(i));
+  if (sample && r.kind === "disjoint")
+    node("p", "Compare buyer-1 in both events. The old event returns the 20,000,000-sat increase to the borrower.", status);
+  const summary = section(r.kind === "ladder" ? "Partial liquidation ladder" : "Top-up agreement");
+  node("p", r.limits, summary, "hint");
+  row(summary, "Script profile", r.profile);
+  if (r.target) row(summary, "Compatibility target", r.target.name + " · agreement profile only");
+  row(summary, "Oracle key", r.oracle);
+  row(summary, "Output", r.outpoint);
+  row(summary, "Locked", sats(r.funding.sats));
+  if (r.kind === "disjoint") {
+    row(summary, "Previous output", r.parentOutpoint);
+    row(summary, "Increase", sats(BigInt(r.after.lockedSats) - BigInt(r.before.lockedSats)));
+    for (const [kind, name, policy] of [
+      ["old", "Original event", r.before], ["new", "New event", r.after],
+    ]) {
+      const menu = section(name);
+      row(menu, "Event", policy.eventId);
+      row(menu, "Agreement", policy.offerId);
+      for (const x of r.rows.filter(x => x.row.startsWith(kind + "/"))) {
+        const details = node("details", null, menu);
+        node("summary", quoteLabel(x.label) + " · " + x.outputs.map(o => sats(o.sats)).join(" + "), details);
+        for (const out of x.outputs) row(details, sats(out.sats), out.script);
+      }
+    }
+    return;
+  }
+  row(summary, "Lot before fees", sats(r.lotSats));
+  row(summary, "Signatures per party", r.signaturesPerParty);
+  if (r.history.length) {
+    const history = section("Verified transactions");
+    row(history, "Collateral left in supplied history", sats(r.remainingSats));
+    row(history, "Lots without a collection", r.uncollected.length);
+    for (const o of r.uncollected) row(history, sats(o.sats), o.outpoint);
+    for (const {spend, txid, outputs} of r.history) {
+      const action = {split: "Split", repay: "Repayment", delivery: "Collection"}[spend.kind];
+      const d = node("details", null, history);
+      node("summary", action + " · step " + (spend.step + 1) + (spend.buyer ? " · " + spend.buyer : ""), d);
+      row(d, "Transaction", txid);
+      for (const o of outputs) row(d, sats(o.sats), o.script);
+    }
+  }
+  const pool = section("Eligible buyers at every step");
+  node("p", r.delivery.mode === "fixed"
+    ? "The selected buyer receives " + sats(r.delivery.netSats) + " at the listed script."
+    : "The selected buyer signs with the listed key and sets the destination and fee.", pool);
+  for (const [buyer, target] of Object.entries(r.delivery.buyers)) row(pool, buyer, target);
+  const list = section("Repayment or sale");
+  row(list, "Return script", r.stages[0].repayment.script);
+  for (const s of r.stages) {
+    const d = node("details", null, list);
+    node("summary", "Step " + (s.step + 1) + " · " + sats(s.continuation?.sats ?? "0") + " left after sale", d);
+    row(d, "Loan output", s.collateral);
+    row(d, "Decision event", s.eventId);
+    row(d, "Buyer event", s.winnerEventId);
+    row(d, "Repayment", sats(s.repayment.sats));
+    row(d, "Sold output", sats(s.sold.sats));
+    row(d, "Split transaction", s.splitTxid);
+    if (s.continuation) row(d, "Next script", s.continuation.script);
+  }
+}
+
+async function runPosition(step) {
+  const request = ++revision;
+  show("checking", "Checking the signed agreement and payments…");
+  try {
+    const mode = el("reviewMode").value;
+    const input = step === undefined ? await positionFiles(mode) : positionSample(mode, step);
+    if (request !== revision) return;
+    verifier ??= createVerifierSync(bytes(HDK_WASM));
+    const target = el("target").value || undefined;
+    renderPosition(reviewPosition(verifier, { ...input, target }), step);
+  } catch (error) {
+    if (request === revision) show("error", "Verification failed. " + error.message);
+  }
+  if (request === revision) status.scrollIntoView?.({ block: "nearest" });
+}
+
 async function run(demo = false, wrong = false, step = undefined) {
   const request = ++revision;
   show("checking", "Verifying signatures and reconstructing transactions…");
@@ -591,13 +714,15 @@ async function run(demo = false, wrong = false, step = undefined) {
 }
 el("files").onsubmit = (e) => {
   e.preventDefault();
-  run();
+  if (el("positionFiles").hidden) run();
+  else runPosition();
 };
+el("positionDemo").onclick = () => runPosition(0);
 el("files").oninput = invalidate;
-el("files").onchange = invalidate;
+el("files").onchange = switchMode;
 el("demo").onclick = () => run(true);
 el("walk").onclick = () => run(true, false, 0);
 el("clear").onclick = () => {
   el("files").reset();
-  invalidate();
+  switchMode();
 };

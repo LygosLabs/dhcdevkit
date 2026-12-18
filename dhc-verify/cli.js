@@ -1,3 +1,4 @@
+import { LADDER_LIMIT, positionModes, reviewPosition, positionSummary } from "./positions.js";
 import { localLookups } from "./lookup.js";
 import { summarize } from "./summary.js";
 import { readFileSync, statSync } from "node:fs";
@@ -7,6 +8,10 @@ import { review, MAX_FRAME_SIZE, MAX_EXCHANGE_TRANSCRIPT_SIZE, PINS_LIMIT } from
 const usage = [
   "node dhc-verify.mjs [options] archive.hdk | offer.hdk [accept.hdk [sign.hdk]]",
   "node dhc-verify.mjs [options] --exchange state.hdkx --pins local-pins.json",
+  "node dhc-verify.mjs --ladder signed.json --policy terms.json --observed funding.hex --vout 0 [--spend tx.hex ...]",
+  "node dhc-verify.mjs --disjoint new.hdk --policy new.json --parent old.hdk --parent-policy old.json",
+  "Use --ladder or --disjoint first. These reviews also support --summary and --target hashstone.",
+  "",
   "Append borrower.ack and lender.ack in either order to verify backups.",
   "",
   "--exchange state.hdkx      Restore a saved exchange instead of individual frames.",
@@ -99,20 +104,55 @@ function parse(args) {
   if (urls.length) options.lookupAnnouncements = localLookups(urls);
   return { frames, policy, options };
 }
+function parsePosition(args) {
+  const mode = args[0].slice(2);
+  const fields = positionModes[mode];
+  const input = Object.create(null);
+  let summary = false, size = 0;
+  while (args.length) {
+    const flag = args.shift();
+    if (flag === "--summary" && !summary) {
+      summary = true;
+      continue;
+    }
+    const key = flag.slice(2);
+    if (flag === "--target" && !("target" in input) && args.length) {
+      input.target = args.shift();
+      continue;
+    }
+    if (flag === "--spend" && mode === "ladder") {
+      const raw = read(args.shift());
+      size += raw.byteLength;
+      input.spend ??= [];
+      if (size > MAX_FRAME_SIZE || input.spend.length >= 128)
+        throw new Error("Spend history exceeds the limit.");
+      input.spend.push(raw);
+      continue;
+    }
+    if (!flag.startsWith("--") || !fields.includes(key) || key in input)
+      throw new Error("Unexpected or duplicate option for " + mode + " review.");
+    input[key] = key === "vout" ? args.shift() : read(args.shift(),
+      key === "ladder" ? LADDER_LIMIT : MAX_FRAME_SIZE);
+  }
+  return { input, summary };
+}
+
 const args = process.argv.slice(2);
 if (args.length === 1 && args[0] === "--help") {
   console.log(usage);
 } else {
   try {
-    const { frames, policy, options } = parse(args);
-    const report = await review(
-      createVerifierSync(Buffer.from(HDK_WASM, "base64")),
-      frames,
-      policy,
-      options,
-    );
-    console.log(options.summary ? summarize(report) : JSON.stringify(report, null, 2));
-    process.exitCode = { match: 0, incomplete: 2, mismatch: 1 }[report.verdict];
+    const verifier = createVerifierSync(Buffer.from(HDK_WASM, "base64"));
+    if (["--ladder", "--disjoint"].includes(args[0])) {
+      const { input, summary } = parsePosition(args);
+      const report = reviewPosition(verifier, input);
+      console.log(summary ? positionSummary(report) : JSON.stringify(report, null, 2));
+    } else {
+      const { frames, policy, options } = parse(args);
+      const report = await review(verifier, frames, policy, options);
+      console.log(options.summary ? summarize(report) : JSON.stringify(report, null, 2));
+      process.exitCode = { match: 0, incomplete: 2, mismatch: 1 }[report.verdict];
+    }
   } catch (error) {
     console.error(JSON.stringify({ verdict: "error", message: error.message }));
     process.exitCode = 1;

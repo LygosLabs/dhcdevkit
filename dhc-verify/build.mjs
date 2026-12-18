@@ -14,6 +14,14 @@ const walkthrough = Object.fromEntries(
     ...[...common, "lender.psbt", "receipt.json", "exit.hex"].map((f) => "topup/" + f),
   ].map((f) => [f, base64("walkthrough/" + f)]),
 );
+const positionSamples = Object.fromEntries(
+  [
+    ...["ladder.json", "policy.json", "funding.hex", "split-0.hex", "payout-0.hex",
+      "split-1.hex", "payout-1.hex", "split-2.hex", "repay.hex", "payout-2.hex"]
+      .map(f => "ladder/" + f),
+    ...["parent.hdk", "parent.json", "successor.hdk", "successor.json"].map(f => "disjoint/" + f),
+  ].map(f => [f, base64("test/" + f)]),
+);
 const buildFile = async (file, node = false) => {
   const result = await build({
     entryPoints: [file],
@@ -27,6 +35,7 @@ const buildFile = async (file, node = false) => {
     define: {
       "import.meta.url": JSON.stringify("file:///offline/"),
       WALKTHROUGH: JSON.stringify(walkthrough),
+      POSITION_SAMPLES: JSON.stringify(positionSamples),
       HDK_WASM: JSON.stringify(wasm),
       DEMO: JSON.stringify(base64("example.hdk")),
       DEMO_POLICY: JSON.stringify(JSON.parse(read("example-policy.json"))),

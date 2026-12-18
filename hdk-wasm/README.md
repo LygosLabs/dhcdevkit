@@ -372,6 +372,15 @@ const scriptHex = await regtestScript(p2mrAddr!);
 
 `hdk-js` provides pure-TypeScript canonical wire encoding/decoding and structural review without SHRINCS signature verification; `hdk-wasm` accepts the raw canonical `Uint8Array` frames produced by `hdk-js` (or Rust `hdk` / Python `tools/wire.py`) and performs full cryptographic verification and `rust-bitcoin` settlement transaction assembly.
 
+## Review fixed lots and top-ups
+
+The synchronous `HdkWasmVerifier` exposes two additional checks. Both require independent policy JSON bytes and throw on incomplete or inconsistent evidence.
+
+- `reviewLadder(archive, policy, funding, vout, spends)` takes the signed [ladder](../hdk/LADDER.md) bytes, observed funding transaction, numeric output index and an optional array of witnessed transaction hex strings. Include all parent splits in any order. The report separates remaining collateral from sales without a supplied collection.
+- `reviewDisjoint(parent, parentPolicy, successor, policy)` takes two signed archive frames and the corresponding approved policy bytes, with both offer IDs pinned. It checks the inherited payouts and identifies the event behind every row.
+
+Neither method connects to a chain. See [DHC Verify](../dhc-verify/README.md#verify-a-ladder-or-a-two-event-top-up) for executable fixtures and the limits of offline review.
+
 ## Reproducible Tests
 
 Run the self-contained Node test suite (no browser tools, no server, no global installs):
