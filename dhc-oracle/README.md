@@ -97,6 +97,10 @@ the raw HDK value for that resource, including on retries.
 | `/v1/key` | `signing::Key` as a JSON hex string | GET only |
 | `/v1/events/{id}/announcement` | `oracle::Announcement` | `{"labels":["left","right"]}` or `{"bits":8}` |
 | `/v1/events/{id}/receipt` | `contract::events::Receipt` | `{"label":"left"}` or `{"value":42}` |
+| `/v1/exclusive/{id}` | `{"events":[a,b]}` (sorted 64-hex digests) | `{"events":[a,b]}` |
+| `/v1/exclusive/{id}/receipt` | `{"event":e,"receipt":Receipt}` | `{"event":e,"label":"left"}` or `{"event":e,"value":42}` |
+| `/v1/stages/{id}/announcement` | `{"main":Announcement,"winner":Announcement}` | `{"main":m,"winner":w,"buyers":["buyer-a","buyer-b"]}` |
+| `/v1/stages/{id}/receipt` | `{"main":Receipt}` or `{"main":Receipt,"winner":Receipt}` | `{"label":"repay"}` or `{"label":"sell","buyer":"buyer-a"}` |
 
 Enumerated menus contain at least two distinct nonempty strings. Order does
 not matter. A receipt opens exactly one label. Numeric menus allow 1 through
@@ -105,11 +109,41 @@ the announced width. Use an exact integer codec for values beyond the safe
 range of JavaScript numbers. The numeric receipt carries one complete HDK
 observation at oracle index zero.
 
-- **400** covers invalid IDs, malformed or ambiguous input and choices outside
-  an undecided event's domain.
+An exclusive group (`/v1/exclusive/{id}`) binds two distinct, already-announced
+undecided events so PostgreSQL releases at most one opening across the pair
+within each registered pair. For pairs A/B and B/C, deciding B closes both.
+Deciding A excludes B and still allows C. Exclusion is pairwise. Register the
+pair before funding or releasing any opening. Decisions submitted through
+either `/v1/exclusive/{id}/receipt` or `/v1/events/{event}/receipt` enforce the
+same mutual exclusion lock; deciding one event permanently blocks the partner.
+Pre-decided events or events already closed by another decided group cannot be
+added to a new exclusive group (`409`).
+
+A decision stage (`/v1/stages/{id}`) pairs two distinct events. Supply a `main` event
+with split labels `["repay","sell"]` and a `winner` event with at least two
+distinct nonempty buyer labels. The stage announcement response matches
+`hdk::ladder::Events` and both underlying announcements are also readable at
+`/v1/events/{event}/announcement`. Stage events cannot be decided through
+`/v1/events/{event}/receipt` (`409`), cannot be grouped into exclusive pairs
+(`409`), and cannot adopt already-decided events (`409`). Deciding `repay`
+commits only the `main` opening and leaves the `winner` event permanently
+unopened (`404` on `/v1/events/{winner}/receipt`). Deciding `sell` with one
+announced `buyer` commits both the `main` `"sell"` opening and that single
+`winner` opening atomically in one transaction. Use the event IDs from
+[`Policy::event_ids`](../hdk/LADDER.md#ceremony-and-recovery). The service
+coordinates releases within a step. The caller must establish that this is
+the active step and that the buyer actually won. A signed opening cannot
+be withdrawn after a reorg.
+
+- **400** covers invalid IDs, duplicate pair IDs, malformed or ambiguous input
+  and choices outside an undecided event or stage's domain.
 - **401** means missing or invalid administrative authorization.
-- **404** means the announcement or decision is absent. Announce before deciding.
-- **409** means another menu or decision is already pinned to that ID.
+- **404** means the announcement, group, stage or decision is absent. Announce
+  before grouping or deciding.
+- **409** means another menu, group, stage or decision is already pinned to
+  that ID, a mutually exclusive partner was decided, an event is already
+  decided before grouping, or a stage event was submitted to a single-event
+  receipt route.
 - **500** indicates an internal failure. After a failed or interrupted write,
   read the public resource or retry the identical request. A database commit
   may have succeeded even if the client received no response.
@@ -118,11 +152,16 @@ observation at oracle index zero.
 
 All cooperating processes must use one trusted, writable PostgreSQL database
 with normal durable storage. Startup serializes schema and identity creation.
-An advisory transaction lock serializes announcement creation. Decisions lock
-the event row before reading or writing the decision. A primary key permits
-one receipt per event. Both resources are append-only through this API.
+Advisory transaction locks serialize new announcements, exclusive groups and
+stages. Decisions and group/stage bindings lock event rows, exclusive groups
+and stages in a fixed canonical order before reading or writing decisions.
+Primary keys and check constraints enforce one receipt per event, at most one
+decided event per exclusive group, and atomic stage state transitions (`repay`
+without a winner or `sell` with one winner). All resources are append-only
+through this API.
 The service requires PostgreSQL fsync and requests synchronous commit. New
-announcements and receipts reach HTTP clients only after commit succeeds.
+announcements, groups, stages and receipts reach HTTP clients only after commit
+succeeds.
 
 HDK signs announcements and verifies them before deriving a new receipt.
 Its decision routines require a local directory, so the service gives each
