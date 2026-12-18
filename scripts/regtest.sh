@@ -22,7 +22,7 @@ test -s dhc-verify/dist/dhc-verify.mjs || { echo 'Run scripts/check.sh first' >&
 export HDK_BIN_DIR="$root/hdk/target/release"
 CARGO_TARGET_DIR="$root/hdk/target" cargo build --locked --manifest-path hdk/Cargo.toml --release --bins --examples
 # These runners deliberately build offline, including on a fresh runner.
-for project in hdk-bdk tests/node examples/ddk examples/node-sync examples/shrincs-wallet; do
+for project in hdk-bdk tests/node tests/ladder research/fees examples/ddk examples/node-sync examples/shrincs-wallet; do
     if [[ "${CARGO_NET_OFFLINE:-false}" != true ]]; then
         cargo fetch --locked --manifest-path "$project/Cargo.toml"
     fi
@@ -37,3 +37,6 @@ bash examples/node-sync/run.sh
 bash examples/ddk/upgrade.sh
 bash dhc-verify/chain/run_regtest.sh
 bash research/privacy/leaf-tags/run.sh --regtest
+CARGO_TARGET_DIR="$root/hdk/target" bash tests/disjoint/run.sh
+DHC_VERIFY="$root/dhc-verify/dist/dhc-verify.mjs" bash tests/ladder/run.sh
+bash research/fees/run.sh --regtest

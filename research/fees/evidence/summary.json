@@ -1,0 +1,269 @@
+{
+  "min_relay_sat_per_kvb": 5123,
+  "profiles": {
+    "hash-cover": {
+      "chain_rising_p2mr": {
+        "child_vsize": 1603,
+        "child_weight": 6410,
+        "cluster_30k_fee_sats": 125340,
+        "cluster_txcount": 4,
+        "cluster_vsize": 4178,
+        "rejections": {
+          "dependent_parents_joint_child": "package topology disallowed",
+          "insufficient_child_rbf": "insufficient fee",
+          "multihop_package": "package topology disallowed",
+          "short_by_1_sat": "min relay fee not met",
+          "standalone_s1": "min relay fee not met",
+          "standalone_s2": "missing-inputs"
+        },
+        "s1_vsize": 486,
+        "s1_weight": 1942,
+        "s2_vsize": 486,
+        "s2_weight": 1942,
+        "sponsor": "p2mr",
+        "step1_15k_fee_sats": 31335,
+        "step1_30k_fee_sats": 62670,
+        "step1_base_fee_sats": 10702,
+        "step2_15k_fee_sats": 31335,
+        "step2_30k_fee_sats": 62670,
+        "step2_base_fee_sats": 10702
+      },
+      "chain_rising_p2tr": {
+        "child_vsize": 153,
+        "child_weight": 610,
+        "cluster_30k_fee_sats": 38340,
+        "cluster_txcount": 4,
+        "cluster_vsize": 1278,
+        "rejections": {
+          "dependent_parents_joint_child": "package topology disallowed",
+          "insufficient_child_rbf": "insufficient fee",
+          "multihop_package": "package topology disallowed",
+          "short_by_1_sat": "min relay fee not met",
+          "standalone_s1": "min relay fee not met",
+          "standalone_s2": "missing-inputs"
+        },
+        "s1_vsize": 486,
+        "s1_weight": 1942,
+        "s2_vsize": 486,
+        "s2_weight": 1942,
+        "sponsor": "p2tr",
+        "step1_15k_fee_sats": 9585,
+        "step1_30k_fee_sats": 19170,
+        "step1_base_fee_sats": 3274,
+        "step2_15k_fee_sats": 9585,
+        "step2_30k_fee_sats": 19170,
+        "step2_base_fee_sats": 3274
+      },
+      "cluster_count_limit": {
+        "accepted_steps": 32,
+        "anchor": "p2a",
+        "child_vsize": 153,
+        "max_cluster_fee_sats": 111328,
+        "max_cluster_txcount": 64,
+        "max_cluster_vsize": 21728,
+        "max_cluster_weight": 86784,
+        "reject_reason": "too-large-cluster",
+        "rejected_step": 33,
+        "resumed_after_block": true,
+        "split_vsize": 526,
+        "sponsor": "p2tr"
+      },
+      "cluster_size_limit": {
+        "accepted_steps": 27,
+        "anchor": "keyed",
+        "child_vsize": 3069,
+        "max_cluster_fee_sats": 500310,
+        "max_cluster_txcount": 54,
+        "max_cluster_vsize": 97659,
+        "max_cluster_weight": 390582,
+        "reject_reason": "too-large-cluster",
+        "rejected_step": 28,
+        "resumed_after_block": true,
+        "split_vsize": 548,
+        "sponsor": "p2mr"
+      },
+      "ephemeral_dust": {
+        "accepted_after_confirmation": true,
+        "nonzero_dust_reject": "dust",
+        "unconfirmed_successor_reject": "missing-ephemeral-spends"
+      },
+      "keyed_anchor": {
+        "child_vsize": 3069,
+        "child_weight": 12276,
+        "cluster_fee_sats": 36732,
+        "cluster_vsize": 7170,
+        "s1_vsize": 516,
+        "s2_vsize": 516,
+        "step1_base_fee_sats": 18366,
+        "step2_base_fee_sats": 18366
+      },
+      "parent_replace": {
+        "cooperative_recovery_vsize": 3070,
+        "evicted_mempool_txs": 4,
+        "presigned_s2_reject": "missing-inputs",
+        "rewritten_s2_reject": "mempool-script-verify-flag-failed (Invalid SHRINCS signature)",
+        "s1_alt_same_continuing_output": true,
+        "s1_alt_vsize": 3083
+      },
+      "tip_cpfp_p2mr": {
+        "chain_15k_fee_sats": 38625,
+        "chain_30k_fee_sats": 77250,
+        "chain_vsize": 2575,
+        "child_vsize": 1603,
+        "s1_fee_sats": 3000,
+        "s1_vsize": 486,
+        "s2_vsize": 486,
+        "sponsor": "p2mr"
+      },
+      "tip_cpfp_p2tr": {
+        "chain_15k_fee_sats": 16875,
+        "chain_30k_fee_sats": 33750,
+        "chain_vsize": 1125,
+        "child_vsize": 153,
+        "s1_fee_sats": 3000,
+        "s1_vsize": 486,
+        "s2_vsize": 486,
+        "sponsor": "p2tr"
+      },
+      "truc_v3": {
+        "accepted_after_confirmation": true,
+        "p2mr_child_reject": "TRUC-violation",
+        "p2mr_child_vsize": 1603,
+        "self_paying_chain_successor_reject": "TRUC-violation",
+        "sponsored_chain_successor_reject": "TRUC-violation"
+      }
+    },
+    "typed": {
+      "chain_rising_p2mr": {
+        "child_vsize": 1603,
+        "child_weight": 6411,
+        "cluster_30k_fee_sats": 125340,
+        "cluster_txcount": 4,
+        "cluster_vsize": 4178,
+        "rejections": {
+          "dependent_parents_joint_child": "package topology disallowed",
+          "insufficient_child_rbf": "insufficient fee",
+          "multihop_package": "package topology disallowed",
+          "short_by_1_sat": "min relay fee not met",
+          "standalone_s1": "min relay fee not met",
+          "standalone_s2": "missing-inputs"
+        },
+        "s1_vsize": 486,
+        "s1_weight": 1944,
+        "s2_vsize": 486,
+        "s2_weight": 1944,
+        "sponsor": "p2mr",
+        "step1_15k_fee_sats": 31335,
+        "step1_30k_fee_sats": 62670,
+        "step1_base_fee_sats": 10702,
+        "step2_15k_fee_sats": 31335,
+        "step2_30k_fee_sats": 62670,
+        "step2_base_fee_sats": 10702
+      },
+      "chain_rising_p2tr": {
+        "child_vsize": 153,
+        "child_weight": 610,
+        "cluster_30k_fee_sats": 38340,
+        "cluster_txcount": 4,
+        "cluster_vsize": 1278,
+        "rejections": {
+          "dependent_parents_joint_child": "package topology disallowed",
+          "insufficient_child_rbf": "insufficient fee",
+          "multihop_package": "package topology disallowed",
+          "short_by_1_sat": "min relay fee not met",
+          "standalone_s1": "min relay fee not met",
+          "standalone_s2": "missing-inputs"
+        },
+        "s1_vsize": 486,
+        "s1_weight": 1944,
+        "s2_vsize": 486,
+        "s2_weight": 1944,
+        "sponsor": "p2tr",
+        "step1_15k_fee_sats": 9585,
+        "step1_30k_fee_sats": 19170,
+        "step1_base_fee_sats": 3274,
+        "step2_15k_fee_sats": 9585,
+        "step2_30k_fee_sats": 19170,
+        "step2_base_fee_sats": 3274
+      },
+      "cluster_count_limit": {
+        "accepted_steps": 32,
+        "anchor": "p2a",
+        "child_vsize": 153,
+        "max_cluster_fee_sats": 111328,
+        "max_cluster_txcount": 64,
+        "max_cluster_vsize": 21728,
+        "max_cluster_weight": 86848,
+        "reject_reason": "too-large-cluster",
+        "rejected_step": 33,
+        "resumed_after_block": true,
+        "split_vsize": 526,
+        "sponsor": "p2tr"
+      },
+      "cluster_size_limit": {
+        "accepted_steps": 27,
+        "anchor": "keyed",
+        "child_vsize": 3070,
+        "max_cluster_fee_sats": 500472,
+        "max_cluster_txcount": 54,
+        "max_cluster_vsize": 97686,
+        "max_cluster_weight": 390690,
+        "reject_reason": "too-large-cluster",
+        "rejected_step": 28,
+        "resumed_after_block": true,
+        "split_vsize": 548,
+        "sponsor": "p2mr"
+      },
+      "ephemeral_dust": {
+        "accepted_after_confirmation": true,
+        "nonzero_dust_reject": "dust",
+        "unconfirmed_successor_reject": "missing-ephemeral-spends"
+      },
+      "keyed_anchor": {
+        "child_vsize": 3070,
+        "child_weight": 12278,
+        "cluster_fee_sats": 36744,
+        "cluster_vsize": 7172,
+        "s1_vsize": 516,
+        "s2_vsize": 516,
+        "step1_base_fee_sats": 18372,
+        "step2_base_fee_sats": 18372
+      },
+      "parent_replace": {
+        "cooperative_recovery_vsize": 3071,
+        "evicted_mempool_txs": 4,
+        "presigned_s2_reject": "missing-inputs",
+        "rewritten_s2_reject": "mempool-script-verify-flag-failed (Invalid SHRINCS signature)",
+        "s1_alt_same_continuing_output": true,
+        "s1_alt_vsize": 3084
+      },
+      "tip_cpfp_p2mr": {
+        "chain_15k_fee_sats": 38625,
+        "chain_30k_fee_sats": 77250,
+        "chain_vsize": 2575,
+        "child_vsize": 1603,
+        "s1_fee_sats": 3000,
+        "s1_vsize": 486,
+        "s2_vsize": 486,
+        "sponsor": "p2mr"
+      },
+      "tip_cpfp_p2tr": {
+        "chain_15k_fee_sats": 16875,
+        "chain_30k_fee_sats": 33750,
+        "chain_vsize": 1125,
+        "child_vsize": 153,
+        "s1_fee_sats": 3000,
+        "s1_vsize": 486,
+        "s2_vsize": 486,
+        "sponsor": "p2tr"
+      },
+      "truc_v3": {
+        "accepted_after_confirmation": true,
+        "p2mr_child_reject": "TRUC-violation",
+        "p2mr_child_vsize": 1603,
+        "self_paying_chain_successor_reject": "TRUC-violation",
+        "sponsored_chain_successor_reject": "TRUC-violation"
+      }
+    }
+  }
+}
