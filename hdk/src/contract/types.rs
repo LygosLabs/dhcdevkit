@@ -157,6 +157,9 @@ pub struct CreateOfferParams {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Offer {
+    /// Event carried from the approved parent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<super::disjoint::Parent>,
     /// Complete proposed loan terms.
     pub terms: Terms,
     /// Borrower's exit and replacement keys.

@@ -10,8 +10,6 @@ use crate::{
 use anyhow::{Context, Result, ensure};
 use bitcoin::{Transaction, opcodes::all::*};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest as _, Sha256};
-use std::collections::BTreeSet;
 
 /// Oracle zero is the key in the terms. Other keys appear in their agreed order.
 /// Each oracle must use independent keys, including its private opening derivation key.
@@ -70,28 +68,29 @@ impl Offer {
     pub(super) fn validate_events(&self) -> Result<()> {
         let n = self.oracles().count();
         self.terms.check_oracles(n, self.threshold(), self.bits())?;
+        let mut keys = Vec::with_capacity(n + 4);
+        for key in self.keys() {
+            ensure!(!keys.contains(&key), "distinct loan keys required");
+            keys.push(key);
+        }
+        for (key, _) in self.oracles() {
+            ensure!(!keys.contains(&key), "duplicate oracle or party key");
+            keys.push(key);
+        }
+        if let Some(p) = &self.parent {
+            return self.validate_union(p);
+        }
         let mut labels = if let Some(bits) = self.bits() {
             numeric::labels(bits)?
         } else {
             self.terms.outcomes.keys().cloned().collect()
         };
         labels.sort_unstable();
-        let mut keys = Vec::with_capacity(n + 4);
-        for key in self.keys() {
-            ensure!(!keys.contains(&key), "distinct loan keys required");
-            keys.push(key);
-        }
-        let mut hashes = BTreeSet::from([Digest::from(Sha256::digest([]))]);
+        crate::oracle::check_commitments(self.oracles().map(|(_, a)| a))?;
         for (key, a) in self.oracles() {
-            ensure!(!keys.contains(&key), "duplicate oracle or party key");
-            keys.push(key);
             ensure!(
                 a.commitments.keys().eq(labels.iter()),
                 "oracle labels differ from event"
-            );
-            ensure!(
-                a.commitments.values().all(|h| hashes.insert(*h)),
-                "duplicate or empty opening commitment"
             );
             a.verify(key, &self.terms.event_id)?;
         }
@@ -122,7 +121,7 @@ impl Offer {
     pub(super) fn named_commitments(&self, label: &str) -> Result<Vec<Digest>> {
         ensure!(self.bits().is_none(), "numeric observation required");
         self.oracles()
-            .map(|(_, a)| a.commitments.get(label).copied().context("unknown outcome"))
+            .map(|(_, a)| self.opening_hash(a, label).context("unknown outcome"))
             .collect()
     }
 
@@ -131,13 +130,16 @@ impl Offer {
         condition_script(
             self.threshold(),
             self.oracles().count(),
-            self.oracles()
-                .map(|(_, a)| names.iter().map(move |name| a.commitments[name])),
+            self.oracles().map(|(_, a)| {
+                names
+                    .iter()
+                    .map(move |name| self.opening_hash(a, name).expect("validated event"))
+            }),
         )
     }
 }
 
-pub(super) fn condition_script(
+pub(crate) fn condition_script(
     threshold: usize,
     count: usize,
     commitments: impl IntoIterator<Item = impl IntoIterator<Item = Digest>>,

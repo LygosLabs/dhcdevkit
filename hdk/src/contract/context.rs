@@ -10,7 +10,7 @@ use bitcoin::{
     Amount, OutPoint, ScriptBuf, Sequence, Transaction, TxIn, TxOut, Witness, absolute, transaction,
 };
 
-pub(super) fn spend(
+pub(crate) fn spend(
     input: OutPoint,
     output: Vec<TxOut>,
     lock_time: absolute::LockTime,
@@ -157,7 +157,7 @@ impl Plan {
         Ok(())
     }
 }
-pub(super) fn witness(
+pub(crate) fn witness(
     b: &Branch,
     lender: &Signature,
     borrower: &Signature,

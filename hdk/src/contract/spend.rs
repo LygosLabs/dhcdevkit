@@ -197,7 +197,7 @@ impl VerifiedContract {
                 if !raw.is_empty() {
                     let x: Digest = raw.try_into().context("wrong opening length")?;
                     ensure!(
-                        announcement.commitments.get(name) == Some(&commitment(&x)),
+                        offer.opening_hash(announcement, name) == Some(commitment(&x)),
                         "incorrect oracle opening"
                     );
                     present += 1;

@@ -43,6 +43,12 @@ A known splice must have both actual joint signatures on the exact successor. A 
 
 `event_at_depth` returns just an opaque event ID, never a key, outpoint or amount. Keep the rest of the view inside the application. Depth alone cannot authorize a decision, prove event facts, retract a released opening or ensure that an oracle cannot correlate an opening with an on-chain witness. Keep tracking during a reorganization, even if an event has already fired.
 
+## Separate collateral from uncollected lots
+
+Call `register_ladder(&verified_ladder)` to register the funding coin, every possible continuation and every sold lot together. Re-registering the same ladder leaves the tracker unchanged. Keep the signed archive and the independently approved policy and funding outpoint for recovery.
+
+A split creates two tracked outputs. Only the continuation backs the next stage. A raw sum of all tracked coins includes amounts owed to buyers and **overstates the collateral**. The [wallet adapter](../hdk-bdk/README.md) exposes the loan position, outstanding lots and deliveries separately for the confirmed and projected chain views. Even after repayment, keep watching outstanding lots until the buyers collect.
+
 ## Balance accounting
 
 `ContractUtxoTracker::balance()` returns a [`Balance`](src/contract/tracker.rs) partitioned into four mutually exclusive, additive buckets so every active contract lineage is counted **at most once** and never double-counts a splice predecessor alongside its registered successor:

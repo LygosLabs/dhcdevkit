@@ -43,7 +43,11 @@ impl Offer {
     pub fn id(&self) -> anyhow::Result<Digest> {
         let data = serde_json::to_vec(self)?;
         Ok(Sha256::new()
-            .chain_update(b"hdk/regtest/offer/v1\0")
+            .chain_update(if self.parent.is_some() {
+                b"hdk/regtest/offer/disjoint/v1\0".as_slice()
+            } else {
+                b"hdk/regtest/offer/v1\0".as_slice()
+            })
             .chain_update(data)
             .finalize()
             .into())
@@ -53,6 +57,7 @@ impl Offer {
 /// Assemble and validate a proposal for independent review by both parties.
 pub fn create_offer(params: CreateOfferParams) -> Result<Offer, ContractError> {
     let offer = Offer {
+        parent: None,
         terms: params.terms,
         borrower: params.borrower,
         lender: params.lender,
