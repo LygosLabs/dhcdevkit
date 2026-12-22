@@ -20,6 +20,10 @@ Hashstone uses the HashCover profile (`0xc0`). It reserves Typed (`0xc2`) for up
 
 A unilateral oracle spend reveals the opening. Someone with the public announcement can link it to an outcome. See the [privacy experiments](research/privacy/README.md) for what observers can infer and which changes are still under study.
 
+## One Hashstone output, two settlement paths
+
+The [paired DLC and DHC experiment](examples/paired-paths/README.md) settles the same repayment or liquidation with either a secp256k1 Schnorr witness (154 vB) or a SHRINCS witness and oracle opening (438 vB). Compare the [raw regtest transactions](examples/paired-paths/fixtures/plus521.json) to see the same payout and txid with different witnesses. Either path can spend the output, so the classical path still matters for security.
+
 ## See it on-chain
 
 These transactions used test coins on the public SHRINCSnet custom signet. The loan events were simulated.
