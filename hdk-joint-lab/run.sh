@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-: "${NODESRC:?Set NODESRC to a separate built SHRINCSnet 52785a9 checkout}"
+: "${NODESRC:?Set NODESRC to a separate built experimental node checkout}"
 src="$(realpath "$NODESRC")"
 cd "$(dirname "$0")"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"

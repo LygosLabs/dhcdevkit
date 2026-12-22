@@ -26,9 +26,9 @@ fn fresh_bytes() -> Result<Digest> {
     Ok(bytes)
 }
 
-fn payout_script() -> Result<ScriptBuf> {
+fn payout_script(profile: Profile) -> Result<ScriptBuf> {
     p2mr::payout(
-        Profile::Typed,
+        profile,
         StatelessKey::fresh()?.public_key(),
         StatelessKey::fresh()?.public_key(),
     )
@@ -38,14 +38,15 @@ fn main() -> Result<()> {
     // 8-bit 2-of-4 numeric contract where 0..=199 all pay identical `sell` outputs,
     // split across three binary prefixes: "0" (0..=127), "10" (128..=191), "11000" (192..=199).
     let bits = 8u8;
+    let profile = Profile::HashCover;
     let event_id = fresh_bytes()?;
     let sell = vec![TxOut {
         value: Amount::from_sat(99_000),
-        script_pubkey: payout_script()?,
+        script_pubkey: payout_script(profile)?,
     }];
     let repay = vec![TxOut {
         value: Amount::from_sat(99_000),
-        script_pubkey: payout_script()?,
+        script_pubkey: payout_script(profile)?,
     }];
     let outcomes = numeric::payouts(
         bits,
@@ -73,7 +74,7 @@ fn main() -> Result<()> {
 
     let (primary_key, primary_announcement) = announcements.remove(0);
     let terms = Terms {
-        profile: Profile::Typed,
+        profile,
         event_id,
         oracle: primary_key,
         source: OutPoint::new(Txid::from_byte_array(fresh_bytes()?), 0),

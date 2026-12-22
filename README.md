@@ -2,9 +2,15 @@
 
 Two parties can agree on a set of Bitcoin payouts, fund one output, and settle later even if one party goes offline. DHC Dev Kit is an experimental implementation of **Discreet Hash Contracts (DHCs)** using SHRINCS signatures and hash-based oracle commitments.
 
-**Run the SDK on SHRINCSnet regtest only.** Use disposable keys and test coins. The examples discard keys and depend on experimental consensus rules. Never send real funds to these scripts.
+**Experimental regtest only.** New examples use HashCover on [Hashstone](hdk/REGTEST.md). The historical SHRINCSnet target also supports Typed contracts. Use disposable keys and test coins. The examples discard keys and depend on experimental consensus rules. Never send real funds to these scripts.
 
 [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Report a security concern](SECURITY.md) · [MIT License](LICENSE)
+
+## Choose the node first
+
+Set `HDK_TARGET=hashstone` for the Rust CLIs and select **Hashstone** in [DHC Verify](dhc-verify/README.md) or pass `--target hashstone`. The kit checks the contract, supplied predecessors and disclosed wallet paths. A bare P2MR address hides the scripts behind it. Derive payout and change scripts with a [compatible wallet](examples/shrincs-wallet/README.md) before signing.
+
+Hashstone uses the HashCover profile (`0xc0`). It reserves Typed (`0xc2`) for upgrades, so the expected signature checks are absent there. Never fund a Typed output on Hashstone. Unrestricted offline readers remain available for historical files.
 
 ## How it works
 
@@ -69,7 +75,7 @@ Already have a funded DLC in a test environment? Try the [cooperative upgrade](h
 | Local peer communication and persistence | [SQLite exchange and authenticated Unix sockets](dhc-peer/README.md) |
 | Oracle service and reference inputs | [PostgreSQL oracle](dhc-oracle/README.md) · [BTC-USD minute close](examples/price-feed/README.md) · [One DDK and DHC decision](examples/dual-oracle/README.md) |
 | Wallet sync and chain reorganizations | [BDK adapter](hdk-bdk/README.md) · [Live RPC sync](examples/node-sync/README.md) · [Tracker](hdk/TRACKER.md) |
-| Signing with the experimental P2MR wallet | [SHRINCSnet BDK round trip](examples/shrincs-wallet/README.md) |
+| Signing with the experimental P2MR wallet | [Hashstone wallet and historical BDK round trip](examples/shrincs-wallet/README.md) |
 | Browser and Node integration | [TypeScript codecs](hdk-js/README.md) · [Rust WebAssembly verifier](hdk-wasm/README.md) |
 | Independent terms, oracle and payout review | [DHC Verify](dhc-verify/README.md) · [Rust review API](hdk/REVIEW.md) · [Read-only node checks](dhc-verify/chain/README.md) |
 | What an observer can learn | [Witness privacy and experiments](research/privacy/README.md) |
@@ -101,9 +107,9 @@ Run these from the repository root after the client build. Each command uses dis
 | --- | --- | --- |
 | `./scripts/check-service.sh` | Concurrent oracle writers, process restart, a recorded price, matching DDK and DHC evidence and a full peer exchange reviewed against the service | Linux, Docker with a cached `postgres:17` image, OpenSSL and curl |
 | `./scripts/check-privacy.sh` | Hash-only models, signature positions, alternate commitments and local signed witnesses | GNU patch |
-| `NODESRC=/path/to/shrincsnet ./scripts/regtest.sh` | Funding, DLC upgrades, updates, settlement, wallet signatures, witness changes, reorgs and six private-tag spends | [Built experimental node](hdk/REGTEST.md), Python 3.14 and the pinned BDK fork dependencies |
+| `NODESRC=/path/to/hashstone ./scripts/regtest.sh` | Funding, DLC upgrades, updates, settlement, wallet signatures, witness changes, reorgs and private-tag spends | [Built experimental node](hdk/REGTEST.md), Python 3.14 and the pinned BDK fork dependencies |
 
-The [verification workflow](.github/workflows/verify.yml) runs the client, service and privacy checks on pull requests and pushes to main. On main and manual runs it also builds a pinned node and runs the isolated regtests. Its `dhc-verify-<commit>` artifact contains the self-contained HTML and CLI, the license, third-party notices and SHA-256 checksums. Use a trusted build of the expected revision. A checksum from the same download detects corruption but cannot authenticate the source.
+The [verification workflow](.github/workflows/verify.yml) runs the client, service and privacy checks on pull requests and pushes to main. On main and manual runs it also builds pinned Hashstone and historical SHRINCSnet nodes and runs isolated regtests on each. Its `dhc-verify-<commit>` artifact contains the self-contained HTML and CLI, the license, third-party notices and SHA-256 checksums. Use a trusted build of the expected revision. A checksum from the same download detects corruption but cannot authenticate the source.
 
 The oracle example assumes one trusted database and unencrypted test keys. The peer example authenticates processes on one Linux host. The forked BDK signer and the upstream BDK sync example are separate experiments. None of these tools enables the experimental spending rules on Bitcoin mainnet.
 

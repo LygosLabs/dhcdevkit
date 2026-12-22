@@ -2,6 +2,8 @@
 //!
 //! Test coins only. Run with no arguments for an offline demonstration. The
 //! regtest runner (`tools/sponsor_regtest.py`) invokes this binary with `--node`.
+//! HashCover is the default. Use --typed only on legacy SHRINCSnet.
+mod common;
 use anyhow::{Context, Result, bail, ensure};
 use bitcoin::{
     Amount, EcdsaSighashType, Network, OutPoint, PrivateKey, Psbt, ScriptBuf, TapSighashType,
@@ -60,8 +62,8 @@ struct Config {
 
 impl Config {
     fn parse() -> Result<Self> {
-        let args: Vec<String> = std::env::args().skip(1).collect();
-        let mut profile = Profile::Typed;
+        let mut args: Vec<String> = std::env::args().skip(1).collect();
+        let profile = common::take_profile(&mut args)?;
         let mut sponsor_kind = SponsorKind::P2mr;
         let mut exit_fee_sats = 0u64;
         let mut anchor_sats: Option<u64> = None;
@@ -77,7 +79,6 @@ impl Config {
         let mut i = 0;
         while i < args.len() {
             match args[i].as_str() {
-                "--hashcover" => profile = Profile::HashCover,
                 "--keyed-anchor" => keyed_anchor = true,
                 "--drop-dust" => drop_dust = true,
                 "--stateless-exit" => stateless_exit = true,

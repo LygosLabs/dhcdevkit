@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 from backup_drill import Drill
+from node_rules import PROFILES
 from participants import Lab, coin, invoke, save
 from test_framework.messages import CTransaction, from_hex
 
@@ -208,7 +209,7 @@ def exercise(test):
     with options.report.open("x", newline="") as report:
         for trial in range(options.repetitions):
             for mode in ("stateful", "mixed", "stateless"):
-                for profile in ("typed", "hash-cover"):
+                for profile in PROFILES:
                     with tempfile.TemporaryDirectory() as tmp:
                         row = run_loan(
                             test,
@@ -230,7 +231,7 @@ def exercise(test):
                     test.log.info(
                         "Completed loan %d/%d, %s %s, %d renewals, %s, %d ms",
                         count,
-                        6 * options.repetitions,
+                        3 * len(PROFILES) * options.repetitions,
                         profile,
                         mode,
                         options.renewals,

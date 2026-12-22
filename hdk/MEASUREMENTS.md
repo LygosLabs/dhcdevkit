@@ -94,7 +94,7 @@ The [measurement checker](tools/measurements.py) requires only Python 3. It chec
 python3 -B tools/measurements.py --html loan-lab.html > summary.json
 ```
 
-To rerun, use the build instructions in [REGTEST.md](REGTEST.md). Set `OLD` to an earlier binary for cross-version testing and keep new outputs separate. The commands below repeat the test shapes with your selected binaries. The historical timings and exact old build combinations are specific to the saved runs. Running the portable tests requires built `hdk-js` and `hdk-wasm` siblings. Place the SDKs side by side as in the kit. The individual Rust scenarios work without Node when `--portable` is omitted. Reproducing the entire measurement set also requires the joint signing lab from the full kit and a built SHRINCSnet checkout. The checker itself can run on the saved evidence with Python alone.
+To reproduce these two-profile measurements, select the historical SHRINCSnet build in [REGTEST.md](REGTEST.md) and export `HDK_TARGET=shrincsnet`. The Hashstone node runner exercises HashCover only. Set `OLD` to an earlier binary for cross-version testing and keep new outputs separate. The commands below repeat the test shapes with your selected binaries. The historical timings and exact old build combinations are specific to the saved runs. Running the portable tests requires built `hdk-js` and `hdk-wasm` siblings. Place the SDKs side by side as in the kit. The individual Rust scenarios work without Node when `--portable` is omitted. Reproducing the entire measurement set also requires the joint signing lab from the full kit and a built SHRINCSnet checkout. The checker itself can run on the saved evidence with Python alone.
 
 ```sh
 mkdir -p local-results

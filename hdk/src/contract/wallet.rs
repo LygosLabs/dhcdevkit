@@ -190,11 +190,14 @@ fn check_taproot_key(
     Ok(())
 }
 
-pub(super) fn is_p2mr(spk: &Script) -> bool {
-    spk.len() == 34 && spk.as_bytes().starts_with(&[0x52, 32])
-}
+pub(super) use crate::p2mr::is_p2mr;
 
-pub(super) fn payout_request<'a>(
+/// Prepare a spend from one leaf of a two-key HDK payout, including a standalone
+/// sweep. Approve the unsigned transaction and authenticate all input coins in
+/// order before signing. The selected key, alternate key and profile must
+/// reconstruct the trusted output. Completing the request sets its final witness.
+/// Check the result with [verified_payout] before extracting the transaction.
+pub fn payout_request<'a>(
     p: &'a mut Psbt,
     prevouts: &[TxOut],
     index: usize,
@@ -256,11 +259,7 @@ pub fn verified_payout(p: &Psbt, prevouts: &[TxOut], i: usize) -> Result<(Profil
         "expected HDK payout witness"
     );
     let control = &w[2];
-    let profile = match control[0] {
-        0xc1 => Profile::HashCover,
-        0xc3 => Profile::Typed,
-        _ => anyhow::bail!("bad payout leaf version"),
-    };
+    let profile = Profile::from_control(control[0])?;
     let script = Script::from_bytes(&w[1]);
     let bytes = script.as_bytes();
     let prefix: &[u8] = match profile {
@@ -295,9 +294,16 @@ pub fn verified_payout(p: &Psbt, prevouts: &[TxOut], i: usize) -> Result<(Profil
     Ok((profile, w.clone()))
 }
 
-pub(super) fn funding_witness(p: &Psbt, prevouts: &[TxOut], index: usize) -> Result<Witness> {
+pub(super) fn funding_witness(
+    p: &Psbt,
+    prevouts: &[TxOut],
+    index: usize,
+    target: p2mr::Target,
+) -> Result<Witness> {
     if is_p2mr(&prevouts[index].script_pubkey) {
-        Ok(verified_payout(p, prevouts, index)?.1)
+        let (profile, witness) = verified_payout(p, prevouts, index)?;
+        target.check_profile(profile)?;
+        Ok(witness)
     } else {
         verified_witness(p, prevouts, index)
     }

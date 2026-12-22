@@ -2,7 +2,7 @@
 
 A clearer example, a reproducible bug report or a small test can all help. Browse the [roadmap](ROADMAP.md) for open questions. The project uses the [MIT License](LICENSE).
 
-**Experimental SHRINCSnet regtest only.** Use synthetic data, disposable keys and test coins. Keep real keys, wallet files and private agreements out of issues and pull requests. Follow [SECURITY.md](SECURITY.md) for sensitive reports.
+**Experimental regtest only.** Follow the [node selection guide](hdk/REGTEST.md) for Hashstone and legacy SHRINCSnet. Use synthetic data, disposable keys and test coins. Keep real keys, wallet files and private agreements out of issues and pull requests. Follow [SECURITY.md](SECURITY.md) for sensitive reports.
 
 ## Try the exchange
 

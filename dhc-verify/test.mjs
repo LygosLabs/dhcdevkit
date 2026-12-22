@@ -7,7 +7,17 @@ import { readFileSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { setTimeout as wait } from "node:timers/promises";
 import domino from "domino";
-import { encodeFrame, decodeArchive, parseFrameHeader } from "../hdk-js/dist/index.js";
+import {
+  encodeFrame,
+  decodeArchive,
+  parseFrameHeader,
+  EXCHANGE_TRANSCRIPT_PREFIX,
+  serializeExchangePinsBytes,
+  sha256,
+  bytesToHex,
+  hexToBytes,
+  parseCanonicalFundingTx,
+} from "../hdk-js/dist/index.js";
 import { createVerifierSync } from "../hdk-wasm/dist/node.js";
 import { review, MAX_FRAME_SIZE } from "./verify.js";
 
@@ -974,4 +984,361 @@ test("loopback reads check pinned identity first and never follow redirects", as
   } finally {
     server.close();
   }
+});
+
+async function withP2mrControlByte(fundingBytes, controlByte) {
+  const original = fundingBytes.toString().trim();
+  const decoded = Buffer.from(original, "hex");
+  // Input 0's 33-byte P2MR control block sits immediately before the 4-byte lockTime.
+  const controlStart = decoded.length - 4 - 33;
+  assert.equal(decoded[controlStart], 0xc1);
+  decoded[controlStart] = controlByte;
+  const changed = decoded.toString("hex");
+  const before = await parseCanonicalFundingTx(hexToBytes(original));
+  const after = await parseCanonicalFundingTx(hexToBytes(changed));
+  assert.equal(before.txid, after.txid);
+  assert.equal(after.inputs[0].witness.at(-1)[0], controlByte);
+  return Buffer.from(changed);
+}
+
+async function withP2mrAnnex(fundingBytes) {
+  const original = fundingBytes.toString().trim();
+  const decoded = Buffer.from(original, "hex");
+  const before = await parseCanonicalFundingTx(hexToBytes(original));
+  assert.equal(before.inputs.length, 1);
+  assert.equal(before.inputs[0].witness.length, 3);
+  // Locate input 0's witness stack count byte directly by walking back over the 3 items.
+  let pos = decoded.length - 4;
+  for (let i = before.inputs[0].witness.length - 1; i >= 0; i--) {
+    const len = before.inputs[0].witness[i].length;
+    pos -= len + (len < 0xfd ? 1 : 3);
+  }
+  const stackCountPos = pos - 1;
+  assert.equal(decoded[stackCountPos], 3);
+  const mutated = Buffer.concat([
+    decoded.subarray(0, stackCountPos),
+    Buffer.from([4]),
+    decoded.subarray(stackCountPos + 1, decoded.length - 4),
+    Buffer.from([0x01, 0x50]),
+    decoded.subarray(decoded.length - 4),
+  ]);
+  const changed = mutated.toString("hex");
+  const after = await parseCanonicalFundingTx(hexToBytes(changed));
+  assert.equal(before.txid, after.txid);
+  assert.equal(after.inputs[0].witness.at(-1)[0], 0x50);
+  return Buffer.from(changed);
+}
+
+async function buildExchange(frames, role, party, approvedHex) {
+  const parts = [EXCHANGE_TRANSCRIPT_PREFIX];
+  for (let i = 0; i < 5; i++) {
+    const slot = frames[i] ?? new Uint8Array(0);
+    const len = new Uint8Array(4);
+    new DataView(len.buffer).setUint32(0, slot.length, false);
+    parts.push(len, slot);
+  }
+  const exchange = Buffer.concat(parts);
+  const transcript_sha256 = bytesToHex(await sha256(exchange));
+  const pins = serializeExchangePinsBytes({
+    role,
+    party,
+    approved: approvedHex,
+    transcript_sha256,
+  });
+  return { exchange, pins };
+}
+
+test("hashstone target accepts HashCover contracts, top-ups and exchanges while documenting bare root limits", async () => {
+  const noTarget = await review(verifier, [sample], reference);
+  assert.equal(noTarget.verdict, "match");
+  assert.equal(noTarget.target, null);
+
+  const initialMatch = await review(verifier, archives(initial), initial("reference.json"), {
+    requireTerms: true,
+    requireBackups: true,
+    funding: initial("funding.hex"),
+    target: "hashstone",
+  });
+  assert.equal(initialMatch.verdict, "match");
+  assert.deepEqual(initialMatch.target, {
+    name: "hashstone",
+    requiredProfile: "hash-cover",
+    requiredLeafVersion: "0xc0",
+    contractChecked: true,
+    predecessorsChecked: 0,
+    fundingWitnessesVerified: true,
+    bareScriptRootsChecked: false,
+    nodeRulesChecked: false,
+  });
+  assert.match(initialMatch.limits, /bare P2MR script roots and addresses/i);
+  assert.match(initialMatch.limits, /active node consensus or policy rules/i);
+
+  const topupMatch = await topReview({ ...topChecks, requireTerms: true, target: "hashstone" });
+  assert.equal(topupMatch.verdict, "match");
+  assert.deepEqual(topupMatch.target, {
+    name: "hashstone",
+    requiredProfile: "hash-cover",
+    requiredLeafVersion: "0xc0",
+    contractChecked: true,
+    predecessorsChecked: 1,
+    fundingWitnessesVerified: true,
+    bareScriptRootsChecked: false,
+    nodeRulesChecked: false,
+  });
+
+  // Compact HashCover fixtures pass with --observed, honestly leaving funding witnesses unverified.
+  for (const name of ["hashcover-repay", "hashcover-numeric-2of3", "hashcover-topup-repay"]) {
+    const observed = readFileSync(fixtures + name + "/funding.hex");
+    const r = await review(verifier, [fixture(name)], "{}", { observed, target: "hashstone" });
+    assert.equal(r.verdict, "incomplete");
+    assert.equal(r.target.name, "hashstone");
+    assert.equal(r.target.fundingWitnessesVerified, false);
+    assert.equal(r.target.bareScriptRootsChecked, false);
+  }
+
+  // Bare P2MR address check succeeds without asserting hidden leaf compatibility.
+  const initialTerms = JSON.parse(initial("reference.json"));
+  const payoutAddr = verifier.regtestAddress(initialTerms.exits[0].outputs[0].script);
+  const addrCheck = await review(verifier, archives(initial), initial("reference.json"), {
+    address: payoutAddr,
+    target: "hashstone",
+  });
+  assert.equal(addrCheck.verdict, "match");
+  assert.equal(addrCheck.payoutCheck.matched, true);
+  assert.equal(addrCheck.target.bareScriptRootsChecked, false);
+
+  // Saved HashCover exchange restores cleanly under hashstone.
+  const saved = await buildExchange(
+    transcripts(initial),
+    "borrower",
+    initialTerms.parties.borrower,
+    initialTerms.offerId,
+  );
+  const restored = await review(verifier, [], initial("reference.json"), {
+    ...saved,
+    requireTerms: true,
+    requireBackups: true,
+    target: "hashstone",
+  });
+  assert.equal(restored.verdict, "match");
+  assert.equal(restored.target.name, "hashstone");
+  assert.equal(restored.target.fundingWitnessesVerified, false);
+
+  // HashCover contract paired with a user policy expecting "typed" mismatches instead of matching.
+  const typedPolicy = { ...initialTerms, profile: "typed" };
+  const profileMismatch = await review(
+    verifier,
+    archives(initial),
+    JSON.stringify(typedPolicy),
+    { target: "hashstone" },
+  );
+  assert.equal(profileMismatch.verdict, "mismatch");
+  assert.deepEqual(profileMismatch.mismatches, ["profile"]);
+});
+
+test("hashstone target refuses Typed contracts, exchanges, predecessors, wallet proofs and bad targets", async () => {
+  // Typed contract refused at every stage and even when user policy says "typed".
+  for (const [frames, policy] of [
+    [[sample], reference],
+    [[sample], "{}"],
+    [[sample], JSON.stringify({ ...expected, profile: "typed" })],
+    [[offer], "{}"],
+    [[offer, accept], reference],
+    [[fixture("typed-repay")], "{}"],
+    [[fixture("typed-quorum-2of3")], "{}"],
+  ]) {
+    await assert.rejects(
+      review(verifier, frames, policy, { target: "hashstone" }),
+      /hashstone.*Typed \(0xc2\)/,
+    );
+  }
+
+  // Typed saved exchanges refused even when approved.json explicitly sets profile: "typed".
+  const restart = from("restart");
+  for (const stage of ["review", "complete"]) {
+    await assert.rejects(
+      review(verifier, [], restart("approved.json"), {
+        exchange: restart(stage + ".hdkx"),
+        pins: restart(stage + ".pins.json"),
+        requireTerms: true,
+        requireBackups: true,
+        target: "hashstone",
+      }),
+      /hashstone.*Typed \(0xc2\)/,
+    );
+  }
+
+  // Incompatible Typed predecessor refused before lender preapproval or funding verification.
+  const typedPrevArchive = fixture("typed-quorum-2of3");
+  const typedPrevId = Buffer.from(parseFrameHeader(typedPrevArchive).offerIdHex);
+  const typedPrevFunding = readFileSync(fixtures + "typed-quorum-2of3/funding.hex");
+  const typedPrev = { archive: typedPrevArchive, id: typedPrevId, funding: typedPrevFunding };
+  for (const opts of [
+    { previous: [typedPrev], lenderPsbt: topChecks.lenderPsbt },
+    { previous: [typedPrev], funding: topChecks.funding },
+  ]) {
+    await assert.rejects(
+      topReview({ ...opts, target: "hashstone" }),
+      /predecessor contract.*Typed \(0xc2\)/,
+    );
+  }
+
+  // Incompatible 0xc2 P2MR wallet input proof refused for --funding, --observed and --previous.
+  const typedWalletFunding = await withP2mrControlByte(initial("funding.hex"), 0xc3);
+  const unknownLeafFunding = await withP2mrControlByte(initial("funding.hex"), 0xc5);
+  const annexWalletFunding = await withP2mrAnnex(initial("funding.hex"));
+
+  // Without target, legacy --observed still accepts matching body without checking witnesses.
+  const legacyObserved = await review(verifier, archives(initial), initial("reference.json"), {
+    observed: typedWalletFunding,
+  });
+  assert.equal(legacyObserved.verdict, "match");
+  assert.equal(legacyObserved.target, null);
+
+  for (const [opts, pattern] of [
+    [{ observed: await withP2mrControlByte(initial("funding.hex"), 0xc0) }, /Malformed P2MR/],
+    [{ funding: typedWalletFunding }, /funding input 0 uses Typed \(0xc2\)/],
+    [{ observed: typedWalletFunding }, /funding input 0 uses Typed \(0xc2\)/],
+    [{ funding: unknownLeafFunding }, /unsupported leaf version 0xc4/],
+    [{ observed: unknownLeafFunding }, /unsupported leaf version 0xc4/],
+    [{ funding: annexWalletFunding }, /non-standard annex/],
+    [{ observed: annexWalletFunding }, /non-standard annex/],
+  ]) {
+    await assert.rejects(
+      review(verifier, archives(initial), initial("reference.json"), {
+        ...opts,
+        target: "hashstone",
+      }),
+      pattern,
+    );
+  }
+
+  // Predecessor funding tx with a 0xc2 wallet input proof is also refused.
+  await assert.rejects(
+    topReview({
+      ...topChecks,
+      previous: [{ ...approvedPrevious, funding: typedWalletFunding }],
+      target: "hashstone",
+    }),
+    /predecessor .* funding input 0 uses Typed \(0xc2\)/,
+  );
+
+  // Invalid target values always fail.
+  for (const badTarget of ["", "HASHSTONE", "typed", "shrincsnet", "unknown", null, 123]) {
+    await assert.rejects(
+      review(verifier, archives(initial), initial("reference.json"), { target: badTarget }),
+      /Unsupported target/,
+    );
+  }
+});
+
+test("CLI and browser enforce --target hashstone and preserve legacy default", async () => {
+  const cli = (...args) =>
+    spawnSync(process.execPath, ["dist/dhc-verify.mjs", ...args], { encoding: "utf8" });
+
+  // Positive CLI JSON & --summary for HashCover under --target hashstone.
+  const a = "walkthrough/initial/";
+  const okArgs = [
+    "--target",
+    "hashstone",
+    "--require-terms",
+    "--require-backups",
+    "--policy",
+    a + "reference.json",
+    "--funding",
+    a + "funding.hex",
+    a + "archive.hdk",
+    a + "borrower.ack",
+    a + "lender.ack",
+  ];
+  const ok = cli(...okArgs);
+  assert.equal(ok.status, 0, ok.stderr);
+  const okJson = JSON.parse(ok.stdout);
+  assert.equal(okJson.verdict, "match");
+  assert.equal(okJson.target.name, "hashstone");
+  assert.equal(okJson.target.fundingWitnessesVerified, true);
+  assert.equal(okJson.target.bareScriptRootsChecked, false);
+
+  const summary = cli("--summary", ...okArgs);
+  assert.equal(summary.status, 0, summary.stderr);
+  assert.match(summary.stdout, /Target\s+hashstone \(hash-cover \/ 0xc0 only/);
+  assert.match(summary.stdout, /bare P2MR script roots and addresses/i);
+
+  // CLI refuses Typed archive and Typed exchange (even with policy profile: "typed").
+  for (const args of [
+    ["--target", "hashstone", "--policy", "example-policy.json", "example.hdk"],
+    [
+      "--target",
+      "hashstone",
+      "--policy",
+      "walkthrough/restart/approved.json",
+      "--exchange",
+      "walkthrough/restart/complete.hdkx",
+      "--pins",
+      "walkthrough/restart/complete.pins.json",
+    ],
+  ]) {
+    const r = cli(...args);
+    assert.equal(r.status, 1);
+    const err = JSON.parse(r.stderr);
+    assert.equal(err.verdict, "error");
+    assert.match(err.message, /Typed \(0xc2\)/);
+  }
+
+  // CLI rejects bad, missing, empty, or duplicate --target flags.
+  for (const args of [
+    ["--target", "bogus", "example.hdk"],
+    ["--target", "", "example.hdk"],
+    ["--target"],
+    ["--target", "hashstone", "--target", "hashstone", a + "archive.hdk"],
+  ]) {
+    const r = cli(...args);
+    assert.equal(r.status, 1);
+    assert.equal(JSON.parse(r.stderr).verdict, "error");
+  }
+
+  // Browser UI: target selector enforces Hashstone, reports limits, refuses Typed, and resets cleanly.
+  const { el, event, run, status } = page();
+  el("docs").files = archives(initial).map((f, i) => new File([f], "f" + i));
+  el("policy").files = [new File([initial("reference.json")], "reference.json")];
+  el("funding").files = [new File([initial("funding.hex")], "funding.hex")];
+  el("target").value = "hashstone";
+  assert.equal(await run(), "match", el("status").textContent);
+  assert.ok(el("report").textContent.includes("Target compatibility"));
+  assert.ok(el("report").textContent.includes("hash-cover (leaf 0xc0; Typed 0xc2 refused)"));
+  assert.ok(el("report").textContent.includes("Bare P2MR script roots and addresses"));
+
+  // Changing target invalidates previous report.
+  el("target").value = "";
+  event("target", "change");
+  assert.equal(status(), "idle");
+  assert.equal(el("report").textContent, "");
+
+  // Browser refuses Typed contract and Typed exchange when Hashstone is selected.
+  el("docs").files = [new File([sample], "example.hdk")];
+  el("policy").files = [new File([reference], "example-policy.json")];
+  el("funding").files = [];
+  el("target").value = "hashstone";
+  assert.equal(await run(), "error");
+  assert.match(el("status").textContent, /Typed \(0xc2\)/);
+  assert.equal(el("report").textContent, "");
+
+  const restart = from("restart");
+  el("docs").files = [];
+  el("exchange").files = [new File([restart("complete.hdkx")], "complete.hdkx")];
+  el("pins").files = [new File([restart("complete.pins.json")], "complete.pins.json")];
+  el("policy").files = [new File([restart("approved.json")], "approved.json")];
+  assert.equal(await run(), "error");
+  assert.match(el("status").textContent, /Typed \(0xc2\)/);
+
+  // Returning target to default restores legacy Typed verification without Target compatibility.
+  el("target").value = "";
+  event("target", "change");
+  assert.equal(status(), "idle");
+  el("docs").files = [new File([sample], "example.hdk")];
+  el("policy").files = [new File([reference], "example-policy.json")];
+  el("exchange").files = [];
+  el("pins").files = [];
+  assert.equal(await run(), "match", el("status").textContent);
+  assert.ok(!el("report").textContent.includes("Target compatibility"));
 });

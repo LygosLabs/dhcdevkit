@@ -59,7 +59,7 @@ Broadcasting `child2` alone via `sendrawtransaction` evicts `child1` (improving 
 Run from `hdk-joint-lab` against the built SHRINCSnet regtest checkout (the report path must be new):
 
 ~~~sh
-export NODESRC=/path/to/built/shrincsnet
+export HDK_TARGET=shrincsnet NODESRC=/path/to/built/shrincsnet
 export CARGO_TARGET_DIR="$PWD/target"
 bash run.sh --sponsored --report="$PWD/target/sponsored.csv" --portseed=3641 2>&1 | tee "$PWD/target/sponsored.log"
 ~~~

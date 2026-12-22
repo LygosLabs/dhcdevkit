@@ -1,4 +1,4 @@
-//! The same BDK and SQLite path as the offline tests, using two forks mined by SHRINCSnet.
+//! The same BDK and SQLite path as the offline tests, using two forks mined on the selected node.
 use super::{Scan, load, save, shared_sync, wallet};
 use anyhow::{Context, Result};
 use bdk_chain::{BlockId, ConfirmationBlockTime, local_chain::LocalChain};
@@ -77,10 +77,17 @@ fn extend(mut chain: LocalChain, blocks: &[String]) -> Result<(LocalChain, Scan)
 }
 
 #[test]
-#[ignore = "tools/regtest.sh supplies the two fresh SHRINCSnet forks"]
+#[ignore = "tools/regtest.sh supplies the two fresh regtest forks"]
 fn mined_splice_and_reorg() -> Result<()> {
     let dir = PathBuf::from(env::var_os("HDK_NODE_EXPORT").context("use tools/regtest.sh")?);
-    for name in ["typed", "hashcover"] {
+    let target = env::var("HDK_TARGET")
+        .unwrap_or_else(|_| "hashstone".into())
+        .parse::<hdk::p2mr::Target>()?;
+    let profiles: &[&str] = match target {
+        hdk::p2mr::Target::Hashstone => &["hashcover"],
+        hdk::p2mr::Target::Shrincsnet => &["typed", "hashcover"],
+    };
+    for name in profiles {
         let data: Replay = serde_json::from_slice(&fs::read(dir.join(format!("{name}.json")))?)?;
         let mut wallet = wallet()?;
         let mut anchor = wallet.local_chain().clone();
@@ -94,8 +101,8 @@ fn mined_splice_and_reorg() -> Result<()> {
         })?;
         let (common, scan) = extend(anchor, &data.common)?;
         assert_eq!(scan.txs.len(), 2);
-        let old = data.archives[0].restore(&scan.txs[0])?;
-        let next = data.archives[1].restore(&scan.txs[1])?;
+        let old = data.archives[0].restore(&scan.txs[0])?.for_target(target)?;
+        let next = data.archives[1].restore(&scan.txs[1])?.for_target(target)?;
         old.verify_signed_funding(&scan.txs[0], &[])?;
         next.verify_signed_funding(&scan.txs[1], &[&old])?;
         let mut contracts = ContractUtxoTracker::new(wallet.local_chain());

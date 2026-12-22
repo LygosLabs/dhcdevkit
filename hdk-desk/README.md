@@ -20,7 +20,7 @@ The tests run the actual bundled application and Wasm module in an isolated DOM 
 
 ## Node-backed recovery trials
 
-After the local build, set `HDK_BIN_DIR` to the absolute directory containing the alpha.3 Linux binaries and `NODESRC` to the built SHRINCSnet checkout as described in the kit’s regtest guide. Keep the built TypeScript and WebAssembly clients beside this project. Run this from the recovery desk directory with a fresh output path.
+After the local build, set `HDK_BIN_DIR` to the absolute directory containing the alpha.3 Linux binaries and `NODESRC` to the built Hashstone checkout (or export `HDK_TARGET=shrincsnet` for the historical node) as described in the kit’s regtest guide. Keep the built TypeScript and WebAssembly clients beside this project. Run this from the recovery desk directory with a fresh output path.
 
 ```sh
 bash ../hdk/tools/regtest.sh --matrix --sample --workers=8 --portable="$PWD/probe.mjs" --report="$PWD/desk-sample.csv"

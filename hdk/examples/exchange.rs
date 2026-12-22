@@ -144,7 +144,7 @@ fn proposal(borrower: PartyKeys, lender: PartyKeys) -> Result<(Offer, VerifyPoli
     getrandom::fill(&mut event_id)?;
     getrandom::fill(&mut secret)?;
     let terms = Terms {
-        profile: Profile::Typed,
+        profile: Profile::HashCover,
         event_id,
         oracle: oracle.public_key(),
         source,

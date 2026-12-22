@@ -1,9 +1,18 @@
 // Evidence supplied after the two exit signature batches. Keep the checks
 // independent so a signed transaction can be inspected even if an ack was lost.
-import { MAX_FRAME_SIZE, decodeAccept, decodeSign, encodeFrame, hexToBytes, parseCanonicalFundingTx } from "../hdk-js/dist/index.js";
+import {
+  MAX_FRAME_SIZE,
+  decodeAccept,
+  decodeArchive,
+  decodeSign,
+  encodeFrame,
+  hexToBytes,
+  parseCanonicalFundingTx,
+} from "../hdk-js/dist/index.js";
 
 import { describeUpdate } from "./changes.js";
 import { readRecord } from "./json.js";
+import { checkContractProfile, checkFundingWitnesses } from "./target.js";
 
 function check(condition, error) {
   if (!condition) throw new Error(error);
@@ -134,6 +143,7 @@ export async function inspectEvidence(verifier, transcript, options) {
     spend,
     close,
     requireBackups = false,
+    target = null,
   } = options;
   const needArchive =
     acks.length ||
@@ -212,6 +222,27 @@ export async function inspectEvidence(verifier, transcript, options) {
     };
   }
   const predecessors = previous.map(previousContract);
+  if (target) {
+    for (const old of predecessors) {
+      const { offer: oldOffer } = await decodeArchive(old.archiveFrame, old.approvedOfferId);
+      const oldVerified = verifier.verifyOffer(
+        await encodeFrame("offer", oldOffer),
+        old.approvedOfferId,
+      );
+      checkContractProfile(
+        target,
+        oldVerified.profile,
+        "predecessor contract " + old.approvedOfferId,
+      );
+      await checkFundingWitnesses(
+        target,
+        old.expectedAnchor.fundingTx,
+        oldVerified.fundingTxid,
+        oldOffer,
+        "predecessor " + old.approvedOfferId + " funding",
+      );
+    }
+  }
   if (lenderPsbt) {
     const old = predecessors[0];
     const result = verifier.verifyLenderPreapproval(
@@ -230,6 +261,7 @@ export async function inspectEvidence(verifier, transcript, options) {
   }
   if (funding || observed) {
     const fundingTx = hexFile(funding ?? observed, "funding transaction");
+    await checkFundingWitnesses(target, fundingTx, contract.fundingTxid, offer, "funding");
     if (funding) {
       check(
         offer.funding != null,

@@ -10,7 +10,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       CARGO_BUILD_JOBS: "3"
       CARGO_INCREMENTAL: "0"
@@ -28,10 +28,7 @@ jobs:
         with:
           python-version: "3.14"
       - name: Prepare Linux toolchain
-        env:
-          NODE_ROOT: "${{ runner.temp }}/shrincsnet"
         run: |
-          echo "NODESRC=$NODE_ROOT" >> "$GITHUB_ENV"
           rustup default stable
           rustup component add clippy rustfmt
           rustup target add wasm32-unknown-unknown
@@ -57,15 +54,20 @@ jobs:
             dhc-verify/dist/LICENSE
             dhc-verify/dist/THIRD_PARTY_NOTICES.txt
             dhc-verify/dist/SHA256SUMS
-      - name: Build the pinned experimental node
+      - name: Build Hashstone and exercise contracts, wallets and P-521 recipients
         if: github.event_name != 'pull_request'
+        env:
+          NODESRC: "${{ runner.temp }}/hashstone"
+          HDK_TARGET: hashstone
+          HDK_TEST_P521: "1"
         run: |
-          git init "$NODESRC"
-          git -C "$NODESRC" fetch --depth=1 https://github.com/shrincsnet/bitcoin-dev.git 52785a92f5cbfa7af4be66354b151d7717b0b38f
-          git -C "$NODESRC" checkout --detach 52785a92f5cbfa7af4be66354b151d7717b0b38f
-          cmake -S "$NODESRC" -B "$NODESRC/build" -DBUILD_TESTS=OFF -DENABLE_IPC=OFF \
-            -DENABLE_WALLET=OFF -DBUILD_CLI=OFF -DBUILD_BITCOIN_BIN=OFF -DWITH_ZMQ=OFF
-          cmake --build "$NODESRC/build" --target bitcoind -j3
-      - name: Mine, settle, sync wallets and verify reorganizations
+          ./scripts/build-node.sh
+          ./scripts/regtest.sh
+      - name: Replay HashCover and Typed on the pinned historical SHRINCSnet node
         if: github.event_name != 'pull_request'
-        run: ./scripts/regtest.sh
+        env:
+          NODESRC: "${{ runner.temp }}/shrincsnet"
+          HDK_TARGET: shrincsnet
+        run: |
+          ./scripts/build-node.sh
+          ./scripts/regtest.sh

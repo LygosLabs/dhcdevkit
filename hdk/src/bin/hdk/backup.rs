@@ -1,11 +1,12 @@
 //! Offline binary transport for a contract that the caller approved separately.
-use super::{read_frame, read_receipt, transaction};
+use super::{check_funding_paths, read_frame, read_receipt, transaction};
 use anyhow::{Result, ensure};
 use bitcoin::consensus::encode::serialize_hex;
 use clap::Args;
 use hdk::{
     contract::{VerifiedContract, claim::Claim},
     oracle::Digest,
+    p2mr::Target,
     recovery::{Fragment, MAX_FRAGMENT_COUNT, Network, OpenAnchor, Reassembler, RecoveryBundle},
 };
 use std::{
@@ -89,16 +90,16 @@ pub(super) fn approved_id(path: &Path) -> Result<Digest> {
 }
 
 impl ApprovedArchive {
-    fn open(self) -> Result<(VerifiedContract, bitcoin::Transaction)> {
+    fn open(self, target: Target) -> Result<(VerifiedContract, bitcoin::Transaction)> {
         let funding = transaction(&self.funding)?;
-        let ready = super::anchor(&self.archive, &funding, Some(&self.approved))?;
+        let ready = super::anchor(target, &self.archive, &funding, Some(&self.approved))?;
         Ok((ready, funding))
     }
 }
 
 impl Issue {
-    pub fn run(self) -> Result<()> {
-        let (ready, _) = self.source.open()?;
+    pub fn run(self, target: Target) -> Result<()> {
+        let (ready, _) = self.source.open(target)?;
         let mut out = io::stdout().lock();
         out.write_all(&ready.claim(&self.label)?.encode())?;
         out.flush()?;
@@ -107,7 +108,7 @@ impl Issue {
 }
 
 impl Redeem {
-    pub fn run(self) -> Result<()> {
+    pub fn run(self, target: Target) -> Result<()> {
         let tx = transaction(&self.funding)?;
         let coin = tx
             .output
@@ -119,6 +120,7 @@ impl Redeem {
             bitcoin::OutPoint::new(tx.compute_txid(), 0),
             coin,
         )?;
+        target.check_profile(claim.profile())?;
         if let Some(path) = self.receipt {
             let receipt = read_receipt(&path)?;
             println!("{}", serialize_hex(&claim.settle(&receipt)?));
@@ -144,8 +146,8 @@ impl Redeem {
 }
 
 impl Pack {
-    pub fn run(self) -> Result<()> {
-        let (ready, funding) = self.source.open()?;
+    pub fn run(self, target: Target) -> Result<()> {
+        let (ready, funding) = self.source.open(target)?;
         let bundle = RecoveryBundle::from_ready(&ready, funding, NETWORK)?;
         let mut out = io::stdout().lock();
         if let Some(chunk) = self.chunk {
@@ -161,12 +163,10 @@ impl Pack {
 }
 
 impl Recover {
-    pub fn run(self) -> Result<()> {
-        let mut anchor = OpenAnchor::from_funding_tx(
-            NETWORK,
-            approved_id(&self.approved)?,
-            &transaction(&self.funding)?,
-        )?;
+    pub fn run(self, target: Target) -> Result<()> {
+        let observed = transaction(&self.funding)?;
+        let mut anchor =
+            OpenAnchor::from_funding_tx(NETWORK, approved_id(&self.approved)?, &observed)?;
         if let Some(pin) = self.sha256 {
             anchor = anchor.with_sha256(digest(&pin)?);
         }
@@ -187,6 +187,12 @@ impl Recover {
         } else {
             RecoveryBundle::open_file(&self.backup, &anchor)?
         };
+        target.check_profile(recovered.ready().offer().terms.profile)?;
+        // The txid authenticates neither the saved nor the observed witnesses.
+        check_funding_paths(target, recovered.ready(), &observed)?;
+        if recovered.funding_tx() != &observed {
+            check_funding_paths(target, recovered.ready(), recovered.funding_tx())?;
+        }
         if let Some(path) = self.receipt {
             let receipt = read_receipt(&path)?;
             println!("{}", serialize_hex(&recovered.settle(&receipt)?));

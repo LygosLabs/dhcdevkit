@@ -148,6 +148,7 @@ label {
 }
 input,
 textarea,
+select,
 button {
   font: inherit;
   color: inherit;
@@ -156,7 +157,8 @@ button {
   background: white;
 }
 input,
-textarea {
+textarea,
+select {
   width: 100%;
   font-size: 14px;
   padding: 10px;
@@ -203,6 +205,7 @@ button:hover {
 button:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
+select:focus-visible,
 summary:focus-visible {
   outline: 3px solid #27a789;
   outline-offset: 2px;

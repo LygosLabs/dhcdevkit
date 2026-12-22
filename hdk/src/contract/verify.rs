@@ -1,10 +1,13 @@
 //! Verify the exchange independently of wallet authorization and broadcast.
 use super::{Archive, CoinMismatch, ContractError, Offer, Plan, external, funding};
 use crate::oracle::Digest;
+use crate::p2mr::Target;
 use anyhow::{Result, ensure};
 use bitcoin::{OutPoint, Transaction, TxOut};
 
 /// Rebuild the approved plan and verify both exit batches, including on recovery.
+/// Both historical profiles are readable. Apply [VerifiedContract::for_target]
+/// before using the result for a specific deployment.
 pub fn verify_signed_contract(
     archive: Archive,
     approved: Digest,
@@ -15,6 +18,7 @@ pub fn verify_signed_contract(
         archive,
         plan,
         resolved: None,
+        target: Target::Shrincsnet,
     })
 }
 
@@ -22,12 +26,31 @@ pub fn verify_signed_contract(
 /// The funding transaction is still unsigned. Before wallet signing, obtain
 /// both archive acknowledgments and call [external::finalize_request].
 pub struct VerifiedContract {
+    pub(super) target: Target,
     pub(super) resolved: Option<funding::Funding>,
     pub(super) archive: Archive,
     pub(super) plan: Plan,
 }
 
 impl VerifiedContract {
+    /// Restrict a verified contract to locally selected deployment rules before
+    /// preparing or checking funding. Also enforces the target for wallet input
+    /// signatures and both sides of a splice. This setting is local. Apply again
+    /// after restoring an archive. Unrestricted verification accepts legacy data.
+    ///
+    /// Independently approve payout, change and backup descriptors. The script
+    /// roots in a transaction cannot establish which leaves its recipients own.
+    pub fn for_target(mut self, target: Target) -> Result<Self> {
+        self.set_target(target)?;
+        Ok(self)
+    }
+
+    pub(crate) fn set_target(&mut self, target: Target) -> Result<()> {
+        target.check_profile(self.offer().terms.profile)?;
+        self.target = target;
+        Ok(())
+    }
+
     /// Offer identifier checked against both exit batches during verification.
     pub fn id(&self) -> Digest {
         self.archive.accept.offer_id

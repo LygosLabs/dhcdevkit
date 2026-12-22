@@ -506,6 +506,29 @@ impl ParentExit {
         anchor_vout: u32,
         anchor_kind: WitnessKind,
     ) -> Result<Self> {
+        let prevouts = Self::resolve_prevouts(&parent, sources)?;
+        Self::from_transaction(parent, &prevouts, anchor_vout, anchor_kind)
+    }
+
+    /// Resolve the sponsor's parent as in [Self::from_funding_transactions]
+    /// and check every disclosed P2MR proof against the selected node rules.
+    /// The sponsor still independently approves the full witnessed parent.
+    pub fn from_funding_transactions_for_target(
+        parent: Transaction,
+        sources: &[Transaction],
+        anchor_vout: u32,
+        anchor_kind: WitnessKind,
+        target: crate::p2mr::Target,
+    ) -> Result<Self> {
+        if let Some(profile) = anchor_kind.p2mr_profile() {
+            target.check_profile(profile)?;
+        }
+        let prevouts = Self::resolve_prevouts(&parent, sources)?;
+        target.check_inputs(&parent, &prevouts)?;
+        Self::from_transaction(parent, &prevouts, anchor_vout, anchor_kind)
+    }
+
+    fn resolve_prevouts(parent: &Transaction, sources: &[Transaction]) -> Result<Vec<TxOut>> {
         let mut by_id = BTreeMap::new();
         for tx in sources {
             ensure!(
@@ -530,7 +553,7 @@ impl ParentExit {
             used.insert(point.txid);
         }
         ensure!(used.len() == sources.len(), "unrelated funding transaction");
-        Self::from_transaction(parent, &prevouts, anchor_vout, anchor_kind)
+        Ok(prevouts)
     }
 
     /// Validate a signed parent transaction for an independent sponsor that

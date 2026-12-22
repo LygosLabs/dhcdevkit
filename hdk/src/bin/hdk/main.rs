@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 mod backup;
+#[path = "../common/mod.rs"]
+mod common;
 mod demo;
 
 use anyhow::{Context, Result};
@@ -12,9 +14,10 @@ use hdk::{
     contract::{
         VerifiedContract,
         events::Receipt,
-        review::{Expectations, ReviewOptions},
+        review::{Expectations, ReviewOptions, ReviewVerdict},
     },
     exchange::MAX_TRANSCRIPT_SIZE,
+    p2mr::Target,
     signing::Mode,
     wire,
 };
@@ -28,6 +31,7 @@ use std::{
 #[derive(Parser)]
 #[command(
     about = "HDK • offline Discreet Hash Contracts for test fixtures only",
+    after_help = "Set HDK_TARGET=hashstone to require HashCover. The default shrincsnet also accepts legacy Typed contracts. Replay always audits historical fixtures.",
     version
 )]
 struct Cli {
@@ -62,8 +66,9 @@ struct Source {
 }
 
 impl Source {
-    fn restore(&self) -> Result<VerifiedContract> {
+    fn restore(&self, target: Target) -> Result<VerifiedContract> {
         anchor(
+            target,
             &self.archive,
             &transaction(&self.funding)?,
             self.approved.as_deref(),
@@ -159,20 +164,45 @@ fn transaction(path: &Path) -> Result<Transaction> {
     Ok(deserialize(&hex::decode(bytes.trim_ascii())?)?)
 }
 
-fn anchor(archive: &Path, tx: &Transaction, approved: Option<&Path>) -> Result<VerifiedContract> {
+// An archive may carry unsigned funding. Compact offers identify only the
+// optional reserve at input 1. Check each disclosed path with a known coin.
+fn check_funding_paths(target: Target, ready: &VerifiedContract, tx: &Transaction) -> Result<()> {
+    let (offset, coins) = match ready.funding_plan() {
+        Some(plan) => (0, plan.inputs.as_slice()),
+        None => (1, ready.offer().terms.reserve.as_slice()),
+    };
+    for (input, coin) in tx.input.iter().skip(offset).zip(coins) {
+        if !input.witness.is_empty() {
+            target.check_input(input, &coin.output)?;
+        }
+    }
+    Ok(())
+}
+
+fn anchor(
+    target: Target,
+    archive: &Path,
+    tx: &Transaction,
+    approved: Option<&Path>,
+) -> Result<VerifiedContract> {
     let coin = tx.output.first().context("missing funding output")?;
     let point = OutPoint::new(tx.compute_txid(), 0);
     let bytes = read_frame(archive)?;
-    match approved {
+    let ready = match approved {
         Some(path) => {
             VerifiedContract::restore_pinned(&bytes, backup::approved_id(path)?, point, coin)
         }
         None => VerifiedContract::restore(&bytes, point, coin),
-    }
+    }?
+    .for_target(target)?;
+    check_funding_paths(target, &ready, tx)?;
+    Ok(ready)
 }
 
 fn main() -> Result<ExitCode> {
-    match Cli::parse().command {
+    let command = Cli::parse().command;
+    let target = common::target()?;
+    match command {
         Action::Review {
             policy,
             require_backups,
@@ -186,7 +216,7 @@ fn main() -> Result<ExitCode> {
                 require_backups,
                 require_terms,
             };
-            let review = if let Some(exchange) = exchange {
+            let mut review = if let Some(exchange) = exchange {
                 let local = read_bounded(&pins.context("missing trusted pins")?, 64 * 1024)?;
                 let transcript = read_bounded(&exchange, MAX_TRANSCRIPT_SIZE)?;
                 policy.review_exchange(&transcript, serde_json::from_slice(&local)?, options)?
@@ -198,6 +228,11 @@ fn main() -> Result<ExitCode> {
                 let frames = messages.iter().map(Vec::as_slice).collect::<Vec<_>>();
                 policy.review(&frames, options)?
             };
+            if let Err(reason) = target.check_profile(review.actual.profile) {
+                review.verdict = ReviewVerdict::Mismatch;
+                review.mismatches.push("target".into());
+                eprintln!("{reason}");
+            }
             println!("{}", serde_json::to_string_pretty(&review)?);
             return Ok(ExitCode::from(u8::try_from(review.verdict.exit_code())?));
         }
@@ -219,17 +254,18 @@ fn main() -> Result<ExitCode> {
                 records.len()
             );
         }
-        Action::Demo(d) => d.run()?,
-        Action::Pack(p) => p.run()?,
-        Action::Claim(c) => c.run()?,
-        Action::Redeem(c) => c.run()?,
-        Action::Recover(r) => r.run()?,
+        Action::Demo(d) => d.run(target)?,
+        Action::Pack(p) => p.run(target)?,
+        Action::Claim(c) => c.run(target)?,
+        Action::Redeem(c) => c.run(target)?,
+        Action::Recover(r) => r.run(target)?,
         Action::Quote {
             offer,
             borrower,
             lender,
         } => {
             let proposal = wire::decode_offer(&read_frame(&offer)?)?;
+            target.check_profile(proposal.terms.profile)?;
             let estimate = proposal.estimate(borrower.into(), lender.into())?;
             println!("{}", serde_json::to_string_pretty(&estimate)?);
         }
@@ -239,17 +275,17 @@ fn main() -> Result<ExitCode> {
             successor,
             successor_approved,
         } => {
-            let ready = source.restore()?;
+            let ready = source.restore(target)?;
             let tx = transaction(&spend)?;
             let next = successor
                 .as_ref()
-                .map(|path| anchor(path, &tx, successor_approved.as_deref()))
+                .map(|path| anchor(target, path, &tx, successor_approved.as_deref()))
                 .transpose()?;
             let identified = ready.identify_spend(&tx, next.as_ref())?;
             println!("{}", serde_json::to_string(&identified)?);
         }
         Action::Verify(source) => {
-            let ready = source.restore()?;
+            let ready = source.restore(target)?;
             println!(
                 "Verified {} signed exits for {}",
                 ready.archive().offer.exit_count(),
@@ -257,7 +293,7 @@ fn main() -> Result<ExitCode> {
             );
         }
         Action::Settle { source, receipt } => {
-            let ready = source.restore()?;
+            let ready = source.restore(target)?;
             let receipt = read_receipt(&receipt)?;
             println!("{}", serialize_hex(&receipt.settle(&ready)?));
         }

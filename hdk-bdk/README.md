@@ -58,7 +58,7 @@ With the sibling HDK source and Cargo dependencies cached, run `cargo test --off
 
 ## Test a mined splice and a reorg
 
-With the sibling [node rehearsal](../tests/node/README.md) and the pinned experimental SHRINCSnet build available, run `bash tools/regtest.sh` from this directory. The script runs one isolated regtest on port seed 3876. It removes the temporary chain and exported blocks on exit.
+With the sibling [node rehearsal](../tests/node/README.md) and the [matching experimental node build](../hdk/REGTEST.md) available, run `bash tools/regtest.sh` from this directory. The script runs one isolated regtest on port seed 3876. It removes the temporary chain and exported blocks on exit.
 
 The [wallet replay](tests/regtest/mod.rs) checks each block's parent, transaction Merkle root and witness commitment, then builds ordered BDK updates from those blocks. Both profiles lock 10 million test sats and splice into a 12 million sat successor. The first branch confirms a numeric exit with one extra oracle digit. After a SQLite reload, a longer branch replaces that witness under the same transaction ID. A second reload must recover the exact replacement witness and two confirmations. The tracker reports the same two complete voters and zero remaining contract collateral on both forks.
 

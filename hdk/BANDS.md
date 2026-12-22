@@ -127,7 +127,7 @@ cargo test --offline --locked --no-default-features --test bands
 cargo run --release --offline --locked --no-default-features --example bands
 
 # Run the disposable SHRINCSnet regtest suite (--portseed=3654, Linux-only)
-NODESRC="$PWD/.lab/shrincsnet" bash tools/bands_regtest.sh --out-dir="$PWD/.lab/alpha3/bands"
+HDK_TARGET=shrincsnet NODESRC="$PWD/.lab/shrincsnet" bash tools/bands_regtest.sh --out-dir="$PWD/.lab/alpha3/bands"
 
 # Format and lint checks
 cargo fmt --all --check

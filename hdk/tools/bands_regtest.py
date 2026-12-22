@@ -1,4 +1,4 @@
-"""Confirm hdk::bands + one-outcome Claim payouts on disposable SHRINCSnet regtest."""
+"""Confirm hdk::bands + one-outcome Claim payouts on disposable regtest."""
 
 import csv
 import hashlib
@@ -7,6 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from node_rules import CLI_PROFILES, LEGACY, activation_args, check_node
 from price_sweep import (
     btc_to_sats,
     build_independent_band_lookup,
@@ -31,9 +32,9 @@ class BandsRegtest(BitcoinTestFramework):
         self.setup_clean_chain = True
         self.extra_args = [
             [
+                "-networkactive=0",
                 "-acceptnonstdtxn=0",
-                "-testactivationheight=p2mr@1",
-                "-testactivationheight=hashcover@1",
+                *activation_args(),
                 "-persistmempool=0",
             ]
         ]
@@ -80,25 +81,27 @@ class BandsRegtest(BitcoinTestFramework):
         assert self.node.getblockchaininfo()["chain"] == "regtest"
         self.wallet = MiniWallet(self.node)
         self.generate(self.wallet, 110)
+        check_node(self.node)
 
         all_rows = []
         profile_weights = {}
         profile_summaries = []
-        for profile in ("typed", "hashcover"):
+        for profile in CLI_PROFILES:
             rows, weights, summary = self.run_profile_case(profile)
             all_rows.extend(rows)
             profile_weights[profile] = weights
             profile_summaries.append(summary)
 
-        # Cross-profile invariant: Typed leaf scripts add exact +2 WU over HashCover.
-        assert set(profile_weights["typed"]) == set(profile_weights["hashcover"])
-        for key, typed_wu in profile_weights["typed"].items():
-            hc_wu = profile_weights["hashcover"][key]
-            assert typed_wu == hc_wu + 2, (key, typed_wu, hc_wu)
-        self.log.info(
-            "cross-profile check: all %d (band, subset) rows match exact +2 WU Typed vs HashCover delta",
-            len(profile_weights["typed"]),
-        )
+        if LEGACY:
+            # Cross-profile invariant: Typed leaf scripts add exact +2 WU over HashCover.
+            assert set(profile_weights["typed"]) == set(profile_weights["hashcover"])
+            for key, typed_wu in profile_weights["typed"].items():
+                hc_wu = profile_weights["hashcover"][key]
+                assert typed_wu == hc_wu + 2, (key, typed_wu, hc_wu)
+            self.log.info(
+                "cross-profile check: all %d (band, subset) rows match exact +2 WU Typed vs HashCover delta",
+                len(profile_weights["typed"]),
+            )
 
         if self.options.out_dir is not None:
             self.write_summary_csv(self.options.out_dir, all_rows)
@@ -147,6 +150,7 @@ class BandsRegtest(BitcoinTestFramework):
         }
         proc = subprocess.run(
             [self.example, "--redeem-claim"],
+            check=False,
             input=json.dumps(payload),
             capture_output=True,
             text=True,

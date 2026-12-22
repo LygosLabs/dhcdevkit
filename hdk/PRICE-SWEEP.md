@@ -58,7 +58,7 @@ Requires the built SHRINCSnet `52785a9` checkout at `.lab/shrincsnet` (or anothe
 
 ```sh
 export CARGO_TARGET_DIR="$PWD/target/price"
-NODESRC="$PWD/.lab/shrincsnet" bash tools/price_sweep.sh --out-dir="$PWD/.lab/alpha3/price"
+HDK_TARGET=shrincsnet NODESRC="$PWD/.lab/shrincsnet" bash tools/price_sweep.sh --out-dir="$PWD/.lab/alpha3/price"
 ```
 
 ### Lint and formatting check for the example

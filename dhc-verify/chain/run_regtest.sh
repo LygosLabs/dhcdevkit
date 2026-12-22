@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Run an isolated, disposable SHRINCSnet regtest suite. Uses no existing node or wallet.
+# Run an isolated, disposable experimental regtest suite. Uses no existing node or wallet.
 set -euo pipefail
 umask 077
 unset PYTHONOPTIMIZE
 dir="$(cd -- "$(dirname -- "$0")" && pwd)"
-src="$(realpath "${NODESRC:-$dir/../../hdk/.lab/shrincsnet}")"
+src="$(realpath "${NODESRC:-$dir/../../hdk/.lab/${HDK_TARGET-hashstone}}")"
 test -x "$src/build/bin/bitcoind"
 test -f "$src/build/test/config.ini"
 work="$(mktemp -d "${TMPDIR:-/tmp}/dhc-chain-regtest.XXXXXXXX")"

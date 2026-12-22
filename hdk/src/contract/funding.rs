@@ -322,6 +322,7 @@ impl VerifiedContract {
         key: Key,
         other: Key,
     ) -> Result<StatelessRequest<'a, ()>> {
+        self.target.check_profile(profile)?;
         let prevouts = self.check_psbt(p)?;
         wallet::payout_request(p, &prevouts, index, profile, key, other)
     }
@@ -357,6 +358,7 @@ impl VerifiedContract {
                     keys,
                     mode,
                 } => {
+                    self.target.check_profile(profile)?;
                     ensure!(
                         *spk == crate::p2mr::payout(profile, keys[0], keys[1])?,
                         "wrong payout at input {i}"
@@ -437,7 +439,7 @@ impl VerifiedContract {
                 || partial.tap_key_sig.is_some()
                 || !partial.tap_script_sigs.is_empty()
             {
-                input.witness = wallet::funding_witness(p, &prevouts, i)?;
+                input.witness = wallet::funding_witness(p, &prevouts, i, self.target)?;
                 continue;
             }
             let spk = &prevouts[i].script_pubkey;

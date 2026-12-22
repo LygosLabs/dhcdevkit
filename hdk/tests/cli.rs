@@ -1,6 +1,7 @@
 #![cfg(feature = "cli")]
 //! Restore a successor from disk after the original demo process has exited.
 use anyhow::{Result, ensure};
+use hdk::{contract::review::VerifyPolicy, p2mr::Profile, wire};
 use sha2::{Digest, Sha256};
 use std::{fs, process::Command};
 
@@ -12,6 +13,7 @@ fn offline_recipient_matches_both_approved_archives_across_an_update() -> Result
     fs::create_dir(&root)?;
     let run = |args: &[&str]| -> Result<Vec<u8>> {
         let output = Command::new(env!("CARGO_BIN_EXE_hdk"))
+            .env("HDK_TARGET", "hashstone")
             .current_dir(&root)
             .args(args)
             .output()?;
@@ -37,6 +39,11 @@ fn offline_recipient_matches_both_approved_archives_across_an_update() -> Result
             "--outcome",
             "liquidate-01",
         ])?;
+        for file in ["initial.json", "archive.json"] {
+            let archive: hdk::contract::Archive =
+                serde_json::from_slice(&fs::read(root.join("loan").join(file))?)?;
+            assert_eq!(archive.offer.terms.profile, Profile::HashCover);
+        }
         let verify = |pin| {
             run(&[
                 "verify",
@@ -132,4 +139,39 @@ fn offline_recipient_matches_both_approved_archives_across_an_update() -> Result
     })();
     fs::remove_dir_all(&root)?;
     result
+}
+
+#[test]
+fn typed_demo_needs_legacy_rules_even_when_the_reference_matches() -> Result<()> {
+    let root = std::env::temp_dir().join(format!("hdk-typed-{:016x}", getrandom::u64()?));
+    let mut demo = Command::new(env!("CARGO_BIN_EXE_hdk"));
+    demo.arg("demo")
+        .arg(&root)
+        .args(["--profile", "typed", "--recipients", "1"]);
+    let refused = demo.env("HDK_TARGET", "hashstone").output()?;
+    assert!(!refused.status.success() && refused.stdout.is_empty() && !root.exists());
+    let legacy = demo.env_remove("HDK_TARGET").output()?;
+    assert!(legacy.status.success(), "{:?}", legacy.stderr);
+    let offer = wire::decode_offer(&fs::read(root.join("offer.hdk"))?)?;
+    assert_eq!(offer.terms.profile, Profile::Typed);
+    let reference = VerifyPolicy::from_local_offer(&offer)?.with_approved_offer_id(offer.id()?);
+    fs::write(root.join("policy.json"), reference.to_json_pretty()?)?;
+    let mut review = Command::new(env!("CARGO_BIN_EXE_hdk"));
+    review
+        .current_dir(&root)
+        .args(["review", "--policy", "policy.json", "archive.hdk"]);
+    assert!(
+        review
+            .env("HDK_TARGET", "shrincsnet")
+            .output()?
+            .status
+            .success()
+    );
+    let refused = review.env("HDK_TARGET", "hashstone").output()?;
+    fs::remove_dir_all(&root)?;
+    assert_eq!(refused.status.code(), Some(1));
+    let report: serde_json::Value = serde_json::from_slice(&refused.stdout)?;
+    assert_eq!(report["verdict"], "mismatch");
+    assert_eq!(report["mismatches"], serde_json::json!(["target"]));
+    Ok(())
 }

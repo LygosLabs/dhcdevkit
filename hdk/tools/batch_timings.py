@@ -35,6 +35,8 @@ def measure(binary, folder, mode, recipients, lots, workers):
     args = [
         "demo",
         "loan",
+        "--profile",
+        "typed",
         "--recipients",
         str(recipients),
         "--mode",

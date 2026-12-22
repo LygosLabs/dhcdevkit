@@ -1,10 +1,10 @@
 # Live Node RPC Sync for BDK + `hdk-bdk`
 
-This small, independent Rust example connects directly to a disposable local SHRINCSnet `regtest` node over loopback JSON-RPC and feeds live blocks, full witnesses, mempool sightings, explicit evictions, and chain reorganizations into a standard `bdk_wallet` (`3.2.1`) descriptor wallet and the read-only sibling [`hdk-bdk`](../../hdk-bdk/README.md) adapter.
+This small, independent Rust example connects directly to a disposable local experimental `regtest` node over loopback JSON-RPC and feeds live blocks, full witnesses, mempool sightings, explicit evictions, and chain reorganizations into a standard `bdk_wallet` (`3.2.1`) descriptor wallet and the read-only sibling [`hdk-bdk`](../../hdk-bdk/README.md) adapter.
 
 Unlike `hdk-bdk/tests/regtest`, which replays exported raw blocks offline, this example talks directly to a live `bitcoind` process using `.cookie` authentication, funds an HDK `HashCover` contract from an actual BDK descriptor wallet UTXO, persists both wallet and tracker stages atomically in SQLite, restarts cold from disk, and tracks a live same-txid / different-witness reorganization.
 
-**Experimental SHRINCSnet regtest only. Not production-ready.** Synthetic keys and disposable regtest coins only. No public network access, no wallet fork, and no protocol changes.
+**Experimental regtest only. Not production-ready.** Synthetic keys and disposable regtest coins only. No public network access, no wallet fork, and no protocol changes.
 
 ## What is included
 
@@ -35,7 +35,7 @@ Unlike `hdk-bdk/tests/regtest`, which replays exported raw blocks offline, this 
 
 ## Repeatable commands
 
-Run from this directory (`examples/node-sync`) with a built SHRINCSnet checkout pointed to by `NODESRC` (or at the default relative path `../../hdk/.lab/shrincsnet`):
+Run from this directory (`examples/node-sync`) with a built [Hashstone checkout](../../hdk/REGTEST.md) pointed to by `NODESRC` (or at the default relative path `../../hdk/.lab/hashstone`):
 
 ```sh
 # 1. Offline lint and compile check
@@ -43,7 +43,8 @@ CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_JOBS=2 CARGO_NET_OFFLINE=true \
   cargo clippy --offline --locked --all-targets -- -D warnings
 
 # 2. Full live regtest sync run (default seed 3722 -> loopback RPC port 20768)
-NODESRC=/path/to/built/shrincsnet bash run.sh
+NODESRC=/path/to/built/hashstone bash run.sh
+HDK_TARGET=shrincsnet NODESRC=/path/to/built/shrincsnet bash run.sh
 ```
 
 Override the deterministic port seed if needed with `HDK_PORT_SEED=<integer>`. All temporary chain data, cookie files, and SQLite state live inside a private `mktemp` directory under `target/` and are removed automatically when `run.sh` exits.

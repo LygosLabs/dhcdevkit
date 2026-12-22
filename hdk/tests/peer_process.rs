@@ -51,6 +51,7 @@ where
     S: AsRef<OsStr>,
 {
     Ok(Command::new(env!("CARGO_BIN_EXE_hdk-peer"))
+        .env_remove("HDK_TARGET")
         .args(args)
         .output()?)
 }
@@ -122,6 +123,7 @@ fn build_contract(
     dir: &Path,
     name: &str,
     event_tag: u8,
+    profile: Profile,
     payout_script: &ScriptBuf,
     spec: FundingSpec,
     locked_sats: u64,
@@ -130,7 +132,6 @@ fn build_contract(
         FundingSpec::Full(plan) => (plan.inputs[0].outpoint, None, Some(plan)),
         FundingSpec::Compact { source, reserve } => (source, reserve, None),
     };
-    let profile = Profile::Typed;
     let oracle_secret: Digest = [event_tag.wrapping_add(0x10); 32];
     let oracle_key = StatelessKey::fresh()?;
     let event_id: Digest = [event_tag; 32];
@@ -289,17 +290,208 @@ fn finalize_args(next: &ContractFixture, previous: &[&Path], partials: &[&Path])
 }
 
 #[test]
+fn wallet_defaults_to_hashcover_and_rejects_conflicts_before_publishing() -> Result<()> {
+    let dir = TempDir::new("wallet-rules")?;
+    let wallet = dir.path().join("wallet");
+    for (target, flags) in [
+        ("hashstone", &["--typed"][..]),
+        ("shrincsnet", &["--hashcover", "--typed"][..]),
+        ("unknown", &[][..]),
+    ] {
+        let result = Command::new(env!("CARGO_BIN_EXE_hdk-peer"))
+            .env("HDK_TARGET", target)
+            .arg("wallet-init")
+            .arg(&wallet)
+            .args(flags)
+            .output()?;
+        assert!(!result.status.success() && result.stdout.is_empty() && !wallet.exists());
+    }
+    let result = run_peer([OsStr::new("wallet-init"), wallet.as_os_str()])?;
+    let (profile, backup): (Profile, hdk::signing::Key) =
+        serde_json::from_slice(&fs::read(wallet.join("wallet.json"))?)?;
+    assert_eq!(profile, Profile::HashCover);
+    let seed = fs::read(wallet.join("stateless.seed"))?;
+    let key = StatelessKey::from_seed(seed.as_slice().try_into()?)?;
+    let script = hdk::p2mr::payout(profile, key.public_key(), backup)?;
+    assert_eq!(hex::decode(result)?, script.as_bytes());
+    Ok(())
+}
+
+#[test]
+fn hashstone_peer_declines_a_locally_approved_typed_offer_before_signing() -> Result<()> {
+    use std::{
+        io::{BufRead, BufReader, Write},
+        process::Stdio,
+    };
+    let root = TempDir::new("typed-offer")?;
+    let session = root.path().join("lender");
+    let pin = root.path().join("local.id");
+    let fixture: contract::Archive =
+        serde_json::from_slice(include_bytes!("../fixtures/wire-archive.json"))?;
+    let mut offer = fixture.offer;
+    let mut peer = Command::new(env!("CARGO_BIN_EXE_hdk-peer"))
+        .env("HDK_TARGET", "hashstone")
+        .arg("participate")
+        .arg(&session)
+        .args(["lender", &offer.exit_count().to_string(), "--approved"])
+        .arg(&pin)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let mut keys = String::new();
+    BufReader::new(peer.stdout.as_mut().unwrap()).read_line(&mut keys)?;
+    offer.lender = serde_json::from_str(&keys)?;
+    offer.validate()?;
+    fs::write(&pin, hex::encode(offer.id()?))?;
+    peer.stdin
+        .take()
+        .unwrap()
+        .write_all(&wire::encode(&offer)?)?;
+    let reply = peer.wait_with_output()?;
+    assert!(!reply.status.success() && reply.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&reply.stderr).contains("Hashstone"));
+    assert!(!session.join("approved.id").exists() && !session.join("accept.hdk").exists());
+    Ok(())
+}
+
+#[test]
+fn hashstone_checks_contract_and_wallet_separately_before_funding() -> Result<()> {
+    let root = TempDir::new("mixed-wallet")?;
+    let wallet = root.path().join("typed");
+    let script = run_peer([
+        OsStr::new("wallet-init"),
+        wallet.as_os_str(),
+        OsStr::new("--typed"),
+    ])?;
+    let input = ScriptBuf::from_bytes(hex::decode(script)?);
+    let (_, payout) = init_wallet(root.path(), "payout")?;
+    let loan = |name, profile| {
+        build_contract(
+            root.path(),
+            name,
+            1,
+            profile,
+            &payout,
+            FundingSpec::Full(Funding {
+                inputs: vec![synthetic_coin(1, 0, 210_000, &input)],
+                change: vec![],
+                fee_sats: 10_000,
+            }),
+            200_000,
+        )
+    };
+    let legacy = loan("legacy", Profile::Typed)?;
+    let compatible = loan("compatible", Profile::HashCover)?;
+    let legacy_only = |args: Vec<String>| -> Result<Vec<u8>> {
+        let result = Command::new(env!("CARGO_BIN_EXE_hdk-peer"))
+            .env("HDK_TARGET", "hashstone")
+            .args(&args)
+            .output()?;
+        assert!(!result.status.success() && result.stdout.is_empty());
+        assert!(String::from_utf8_lossy(&result.stderr).contains("Hashstone"));
+        run_peer(args)
+    };
+    let mut request = vec!["request".into()];
+    request.extend(legacy.handoff_args());
+    legacy_only(request)?;
+    let mut sign = vec![
+        "wallet-sign".into(),
+        wallet.to_string_lossy().into_owned(),
+        "0".into(),
+    ];
+    sign.extend(compatible.handoff_args());
+    let partial = root.path().join("legacy.psbt");
+    fs::write(&partial, legacy_only(sign)?)?;
+    let funding = root.path().join("funding.hex");
+    fs::write(
+        &funding,
+        legacy_only(finalize_args(&compatible, &[], &[&partial]))?,
+    )?;
+    let checked = Command::new(env!("CARGO_BIN_EXE_hdk"))
+        .env("HDK_TARGET", "hashstone")
+        .arg("verify")
+        .arg(&compatible.archive_path)
+        .arg(&funding)
+        .output()?;
+    assert!(!checked.status.success() && checked.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&checked.stderr).contains("Hashstone"));
+    Ok(())
+}
+
+#[test]
+fn recovery_checks_compact_reserve_witnesses_in_both_the_bundle_and_observation() -> Result<()> {
+    use bitcoin::consensus::encode::serialize_hex;
+    use hdk::recovery::{Network, RecoveryBundle};
+    let root = TempDir::new("compact-reserve")?;
+    let key = StatelessKey::fresh()?;
+    let other = StatelessKey::fresh()?.public_key();
+    let script = |profile| hdk::p2mr::payout(profile, key.public_key(), other);
+    let source = synthetic_coin(10, 0, 150_000, &script(Profile::HashCover)?);
+    let mut loan = build_contract(
+        root.path(),
+        "compact",
+        2,
+        Profile::HashCover,
+        &source.output.script_pubkey,
+        FundingSpec::Compact {
+            source: source.outpoint,
+            reserve: Some(synthetic_coin(11, 0, 60_000, &script(Profile::Typed)?)),
+        },
+        200_000,
+    )?;
+    loan.ready.resolve_funding(source, 10_000)?;
+    let mut psbt = loan.ready.create_funding_psbt()?;
+    loan.ready
+        .sign_payout_input(&mut psbt, 0, Profile::HashCover, &key, other)?;
+    loan.ready
+        .sign_payout_input(&mut psbt, 1, Profile::Typed, &key, other)?;
+    let signed = loan.ready.finalize_funding(&psbt, &[])?;
+    let unsigned = loan.ready.funding();
+    let bundle = root.path().join("loan.hdkr");
+    let funding = root.path().join("observed.hex");
+    for (saved, observed) in [
+        (unsigned, unsigned),
+        (unsigned, &signed),
+        (&signed, unsigned),
+    ] {
+        let data =
+            RecoveryBundle::from_ready(&loan.ready, saved.clone(), Network::ExperimentalRegtest)?;
+        fs::write(&bundle, data.encode()?)?;
+        fs::write(&funding, serialize_hex(observed))?;
+        let result = Command::new(env!("CARGO_BIN_EXE_hdk"))
+            .env("HDK_TARGET", "hashstone")
+            .arg("recover")
+            .arg(&bundle)
+            .arg(&funding)
+            .arg("--approved")
+            .arg(&loan.approved_path)
+            .output()?;
+        if saved == unsigned && observed == unsigned {
+            assert!(result.status.success(), "{:?}", result.stderr);
+        } else {
+            assert!(!result.status.success() && result.stdout.is_empty());
+            assert!(String::from_utf8_lossy(&result.stderr).contains("Hashstone"));
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn peers_recover_in_both_directions_after_process_exit() -> Result<()> {
     let binaries = Path::new(env!("CARGO_BIN_EXE_hdk-peer")).parent().unwrap();
-    for (flags, profile, amounts) in [
-        (&[][..], "typed", vec![9_990_000]),
+    for (flags, target, profile, amounts) in [
+        (&[][..], "hashstone", "hash-cover", vec![9_990_000]),
+        (&["--typed"][..], "shrincsnet", "typed", vec![9_990_000]),
         (
             &["--hashcover", "--mixed", "--liquidate"][..],
+            "hashstone",
             "hash-cover",
             vec![8_491_500, 1_498_500],
         ),
     ] {
         let output = Command::new("python3")
+            .env("HDK_TARGET", target)
             .args(["-B", "tools/participants.py"])
             .arg(binaries)
             .args(flags)
@@ -329,6 +521,7 @@ fn finalize_authenticates_non_first_compact_and_json_predecessors() -> Result<()
         temp.path(),
         "pred-full",
         1,
+        Profile::HashCover,
         &wallet_script,
         FundingSpec::Full(Funding {
             inputs: vec![c1],
@@ -345,6 +538,7 @@ fn finalize_authenticates_non_first_compact_and_json_predecessors() -> Result<()
         temp.path(),
         "pred-compact",
         2,
+        Profile::HashCover,
         &wallet_script,
         FundingSpec::Compact {
             source: c2_src.outpoint,
@@ -360,6 +554,7 @@ fn finalize_authenticates_non_first_compact_and_json_predecessors() -> Result<()
         temp.path(),
         "next",
         3,
+        Profile::HashCover,
         &wallet_script,
         FundingSpec::Full(Funding {
             inputs: vec![
@@ -435,6 +630,7 @@ fn finalize_rejects_missing_mismatched_duplicated_corrupted_and_compact_handoff(
         temp.path(),
         "pred-1",
         11,
+        Profile::HashCover,
         &wallet_script,
         FundingSpec::Full(Funding {
             inputs: vec![c1],
@@ -449,6 +645,7 @@ fn finalize_rejects_missing_mismatched_duplicated_corrupted_and_compact_handoff(
         temp.path(),
         "pred-2",
         12,
+        Profile::HashCover,
         &wallet_script,
         FundingSpec::Compact {
             source: c2.outpoint,
@@ -462,6 +659,7 @@ fn finalize_rejects_missing_mismatched_duplicated_corrupted_and_compact_handoff(
         temp.path(),
         "unrelated",
         13,
+        Profile::HashCover,
         &wallet_script,
         FundingSpec::Full(Funding {
             inputs: vec![c_other],
@@ -476,6 +674,7 @@ fn finalize_rejects_missing_mismatched_duplicated_corrupted_and_compact_handoff(
         temp.path(),
         "next",
         14,
+        Profile::HashCover,
         &wallet_script,
         FundingSpec::Full(Funding {
             inputs: vec![
@@ -588,6 +787,7 @@ fn finalize_rejects_missing_mismatched_duplicated_corrupted_and_compact_handoff(
         temp.path(),
         "bad-amount-next",
         15,
+        Profile::HashCover,
         &wallet_script,
         FundingSpec::Full(Funding {
             inputs: vec![w_amt, wrong_amt],
@@ -621,6 +821,7 @@ fn finalize_rejects_missing_mismatched_duplicated_corrupted_and_compact_handoff(
         temp.path(),
         "bad-script-next",
         16,
+        Profile::HashCover,
         &wallet_script,
         FundingSpec::Full(Funding {
             inputs: vec![w_spk, wrong_spk],
@@ -651,6 +852,7 @@ fn finalize_rejects_missing_mismatched_duplicated_corrupted_and_compact_handoff(
         temp.path(),
         "compact-next",
         17,
+        Profile::HashCover,
         &wallet_script,
         FundingSpec::Compact {
             source: pred_1.ready.outpoint(),

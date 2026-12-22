@@ -163,8 +163,7 @@ def check(
     ]
 
 
-def schedule(rounds, quick=False):
-    profiles = ["typed", "hashcover"]
+def schedule(rounds, quick=False, profiles=("typed", "hashcover")):
     modes = ["stateful", "mixed", "stateless"]
     cases = [
         (lots, label)
@@ -178,13 +177,13 @@ def schedule(rounds, quick=False):
                     yield trial, profile, mode, len(menu(lots)), label
 
 
-def validated_rows(path, rounds, quick=False):
+def validated_rows(path, rounds, quick=False, profiles=("typed", "hashcover")):
     """Validate the ordering, uniqueness and completeness of every saved row."""
     with path.open(newline="") as source:
         rows = csv.DictReader(source, strict=True)
         if tuple(rows.fieldnames or ()) != FIELDS:
             raise ValueError("wrong recovery CSV header")
-        expected = iter(schedule(rounds, quick))
+        expected = iter(schedule(rounds, quick, profiles))
         seen = set()
         for row in rows:
             case = next(expected, None)
@@ -269,16 +268,21 @@ def run_matrix(
 ):
     if client:
         client = client.resolve(strict=True)
+    profiles = ("typed", "hashcover")
+    if chain:
+        from node_rules import CLI_PROFILES
+
+        profiles = CLI_PROFILES
     started = time.monotonic()
     fingerprints = set()
     if resume:
-        fingerprints = {row["offer_id"] for row in validated_rows(out, rounds, quick)}
+        fingerprints = {row["offer_id"] for row in validated_rows(out, rounds, quick, profiles)}
     finished = len(fingerprints)
     with out.open("a" if resume else "x", newline="") as output:
         csv_out = csv.writer(output, lineterminator="\n")
         if not resume:
             csv_out.writerow(FIELDS)
-        for i, case in enumerate(schedule(rounds, quick)):
+        for i, case in enumerate(schedule(rounds, quick, profiles)):
             if i < finished:
                 continue
             trial, profile, mode, count, label = case

@@ -355,6 +355,36 @@ function render(r, demo, wrong, step) {
     );
   const glance = section("Contract at a glance");
   for (const [name, value] of overview(r)) row(glance, name, value);
+  if (r.target) {
+    const t = r.target;
+    const box = section("Target compatibility");
+    row(box, "Selected target", t.name, "good");
+    row(
+      box,
+      "Required script profile",
+      t.requiredProfile + " (leaf " + t.requiredLeafVersion + "; Typed 0xc2 refused)",
+      "good",
+    );
+    row(
+      box,
+      "Supplied predecessors checked",
+      t.predecessorsChecked ? String(t.predecessorsChecked) : "None supplied",
+      t.predecessorsChecked ? "good" : "",
+    );
+    row(
+      box,
+      "Funding input proofs",
+      t.fundingWitnessesVerified
+        ? "Verified (compatible wallet and predecessor witnesses)"
+        : "Not verified (supply signed funding transaction to check input proofs)",
+      t.fundingWitnessesVerified ? "good" : "",
+    );
+    node(
+      "p",
+      "Bare P2MR script roots and addresses (payout, change, backup, or unverified input paths) reveal only a Merkle root. Verify hidden wallet scripts or descriptors independently, and check active node consensus and policy rules separately.",
+      box,
+    );
+  }
   if (r.exchange) {
     const e = r.exchange;
     const box = section("Saved exchange");
@@ -490,6 +520,7 @@ async function extraFiles() {
     requireBackups: Boolean(el("requireBackups").checked),
     requireTerms: Boolean(el("requireTerms").checked),
   };
+  if (el("target").value) options.target = el("target").value;
   for (const key of ["address", "outcome", "payoutSats"])
     if (el(key).value) options[key] = el(key).value;
   for (const field of [

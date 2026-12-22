@@ -7,7 +7,8 @@ export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-3}"
 export HDK_RUST_BIN_DIR="$root/hdk/target/release"
 export HDK_RUST_CRATE_DIR="$root/hdk" HDK_WASM_DIR="$root/hdk-wasm"
 export HDK_PY_WIRE="$root/hdk/tools/wire.py" HDK_REQUIRE_INTEROP=1
-unset CARGO_TARGET_DIR
+# Offline fixtures cover both node dialects, regardless of a shell default.
+unset CARGO_TARGET_DIR HDK_TARGET
 
 install_flags=(--frozen-lockfile --ignore-scripts)
 if [[ "${CARGO_NET_OFFLINE:-false}" == true ]]; then

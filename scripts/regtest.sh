@@ -5,7 +5,15 @@ cd -- "$(dirname -- "$0")/.."
 root="$PWD"
 unset PYTHONOPTIMIZE CARGO_TARGET_DIR
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-3}"
-: "${NODESRC:?Set NODESRC to a built SHRINCSnet tree as described in hdk/REGTEST.md}"
+export HDK_TARGET="${HDK_TARGET-hashstone}"
+: "${NODESRC:?Set NODESRC to a built node tree as described in hdk/REGTEST.md}"
+python3 -B hdk/tools/node_rules.py >/dev/null
+extra=()
+if [[ "${HDK_TEST_P521:-0}" == 1 ]]; then
+  [[ "$HDK_TARGET" == hashstone ]] || { echo 'P-521 requires Hashstone' >&2; exit 1; }
+  extra+=(--p521-payout)
+fi
+echo "Running isolated regtest for $HDK_TARGET"
 NODESRC="$(realpath "$NODESRC")"
 export NODESRC
 test -x "$NODESRC/build/bin/bitcoind"
@@ -20,7 +28,7 @@ for project in hdk-bdk tests/node examples/ddk examples/node-sync examples/shrin
     fi
 done
 export CARGO_NET_OFFLINE=true
-bash hdk/tools/regtest.sh --portseed=3717 --randomseed=3717 \
+bash hdk/tools/regtest.sh "${extra[@]}" --portseed=3717 --randomseed=3717 \
   --portable="$root/hdk-wasm/scripts/settle.mjs" \
   --review-splice="$root/hdk-wasm/scripts/preapproval.mjs"
 bash hdk-bdk/tools/regtest.sh

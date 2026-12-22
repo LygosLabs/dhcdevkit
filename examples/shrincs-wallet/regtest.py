@@ -1,7 +1,9 @@
-"""Test the wallet's signed bytes on a fresh SHRINCSnet chain."""
+"""Check signed wallet transactions on the selected disposable regtest chain."""
 
+import os
 import subprocess
 
+from node_rules import LEGACY, activation_args, check_node
 from test_framework.test_framework import BitcoinTestFramework
 from test_framework.wallet import MiniWallet
 
@@ -10,19 +12,16 @@ class WalletRoundTrip(BitcoinTestFramework):
     def set_test_params(self):
         self.num_nodes = 1
         self.setup_clean_chain = True
-        self.extra_args = [[
-            "-acceptnonstdtxn=0",
-            "-testactivationheight=p2mr@1",
-            "-testactivationheight=hashcover@1",
-        ]]
+        self.extra_args = [["-networkactive=0", "-acceptnonstdtxn=0", *activation_args()]]
 
     def run_test(self):
         node = self.nodes[0]
-        assert node.getblockchaininfo()["chain"] == "regtest"
         faucet = MiniWallet(node)
         self.generate(faucet, 110)
+        check_node(node)
+        assert not node.getnetworkinfo()["networkactive"]
         with subprocess.Popen(
-            ["cargo", "run", "--release", "--locked", "--offline", "--", "--regtest"],
+            [os.environ["HDK_WALLET_BIN"], "--regtest"],
             text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
         ) as wallet:
             script = wallet.stdout.readline().strip()
@@ -40,16 +39,35 @@ class WalletRoundTrip(BitcoinTestFramework):
         assert not rejected["allowed"], rejected
         assert "Invalid SHRINCS signature" in rejected["reject-reason"], rejected
         self.log.info("Changed signature rejected (%s)", rejected["reject-reason"])
-        for name, raw in [("funding", funding), ("paid", exit_tx), ("sweep", sweep)]:
+
+        previous = (source["txid"], source["sent_vout"])
+        spends = [
+            ("funding", funding, 100_000),
+            ("paid", exit_tx, 90_000),
+            ("sweep", sweep, 89_000),
+        ]
+        leaves = {}
+        for name, raw, sats in spends:
             result, = node.testmempoolaccept([raw])
             assert result["allowed"], result
             txid = node.sendrawtransaction(raw)
             block, = self.generate(faucet, 1)
-            assert node.getrawtransaction(txid, False, block) == raw
-            self.log.info("Mined exact %s bytes %s", name, txid)
-        coin = node.gettxout(txid, 0)
-        assert coin["scriptPubKey"]["hex"] == script
-        assert coin["value"] * 100_000_000 == 89_000
+            mined = node.getrawtransaction(txid, True, block)
+            assert mined["hex"] == raw
+            txin, = mined["vin"]
+            assert (txin["txid"], txin["vout"]) == previous
+            assert node.gettxout(*previous) is None
+            leaf, proof = txin["txinwitness"][-2:]
+            assert proof.startswith("c3" if LEGACY else "c1")
+            leaves[name] = leaf
+            coin = node.gettxout(txid, 0)
+            assert coin["value"] * 100_000_000 == sats
+            if name != "funding":
+                assert coin["scriptPubKey"]["hex"] == script
+            previous = (txid, 0)
+            self.log.info("Mined exact %s bytes %s (%d sats)", name, txid, sats)
+        if not LEGACY:
+            assert leaves["funding"] != leaves["sweep"]
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
-"""Exhaustive 16-bit numeric price contract sweep on an isolated SHRINCSnet regtest."""
+#!/usr/bin/env python3
+"""Exhaustive 16-bit numeric price contract sweep on an isolated regtest."""
 
 import csv
 import hashlib
@@ -8,6 +9,7 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
+from node_rules import CLI_PROFILES, LEGACY, activation_args, check_node
 from test_framework.messages import CTransaction, from_hex
 from test_framework.test_framework import BitcoinTestFramework
 from test_framework.wallet import MiniWallet
@@ -66,9 +68,9 @@ class PriceSweepTests(BitcoinTestFramework):
         self.setup_clean_chain = True
         self.extra_args = [
             [
+                "-networkactive=0",
                 "-acceptnonstdtxn=0",
-                "-testactivationheight=p2mr@1",
-                "-testactivationheight=hashcover@1",
+                *activation_args(),
             ]
         ]
 
@@ -106,34 +108,36 @@ class PriceSweepTests(BitcoinTestFramework):
         assert self.node.getblockchaininfo()["chain"] == "regtest"
         self.wallet = MiniWallet(self.node)
         self.generate(self.wallet, 110)
+        check_node(self.node)
 
         all_variant_rows = []
         all_sample_rows = []
         all_summary_rows = []
         profile_reports = {}
 
-        for profile in ("typed", "hashcover"):
+        for profile in CLI_PROFILES:
             report, variant_rows, sample_rows, summary_row = self.run_profile_case(profile)
             profile_reports[profile] = report
             all_variant_rows.extend(variant_rows)
             all_sample_rows.extend(sample_rows)
             all_summary_rows.append(summary_row)
 
-        # Cross-profile invariant: Typed leaf scripts add 2 WU (2 x 1-byte key tag) over HashCover.
-        typed_by_key = {
-            (v["prefix"], v["oracles_label"]): v for v in profile_reports["typed"]["variants"]
-        }
-        hc_by_key = {
-            (v["prefix"], v["oracles_label"]): v for v in profile_reports["hashcover"]["variants"]
-        }
-        assert set(typed_by_key.keys()) == set(hc_by_key.keys())
-        for key, tv in typed_by_key.items():
-            hv = hc_by_key[key]
-            assert tv["weight"] == hv["weight"] + 2, (key, tv["weight"], hv["weight"])
-        self.log.info(
-            "cross-profile check: all %d (prefix, subset) variants match exact +2 WU Typed vs HashCover delta",
-            len(typed_by_key),
-        )
+        if LEGACY:
+            # Cross-profile invariant: Typed leaf scripts add 2 WU (2 x 1-byte key tag) over HashCover.
+            typed_by_key = {
+                (v["prefix"], v["oracles_label"]): v for v in profile_reports["typed"]["variants"]
+            }
+            hc_by_key = {
+                (v["prefix"], v["oracles_label"]): v for v in profile_reports["hashcover"]["variants"]
+            }
+            assert set(typed_by_key.keys()) == set(hc_by_key.keys())
+            for key, tv in typed_by_key.items():
+                hv = hc_by_key[key]
+                assert tv["weight"] == hv["weight"] + 2, (key, tv["weight"], hv["weight"])
+            self.log.info(
+                "cross-profile check: all %d (prefix, subset) variants match exact +2 WU Typed vs HashCover delta",
+                len(typed_by_key),
+            )
 
         if self.options.out_dir is not None:
             self.write_csvs(
@@ -244,7 +248,7 @@ class PriceSweepTests(BitcoinTestFramework):
             assert tx.wtxid_hex == v["wtxid"]
             assert hashlib.sha256(raw_bytes).hexdigest() == v["signed_sha256"]
 
-            # Test each distinct witness one-by-one against SHRINCSnet bitcoind.
+            # Test each distinct witness one-by-one against the selected bitcoind.
             [res] = self.node.testmempoolaccept([raw_hex])
             assert res["allowed"], (profile, v["prefix"], v["oracles_label"], res)
             assert res["txid"] == v["txid"]

@@ -1,6 +1,6 @@
 # DHC Verify Chain Companion
 
-Optional read-only companion to [DHC Verify](../README.md) for inspecting a locally verified contract against a trusted local SHRINCSnet regtest node.
+Optional read-only companion to [DHC Verify](../README.md) for inspecting a locally verified contract against a trusted local Hashstone or historical SHRINCSnet regtest node.
 
 The offline verifier (`../dist/dhc-verify.mjs`) stays completely independent and never touches a node. This companion invokes a fresh local copy of `dhc-verify.mjs`, reads chain state over loopback HTTP JSON-RPC using an explicit read-only method allowlist, and keeps offline verification strictly separate from node observation:
 
@@ -12,16 +12,18 @@ The offline verifier (`../dist/dhc-verify.mjs`) stays completely independent and
 
 - Python 3 (standard library only)
 - Node.js 22+ and a built `../dist/dhc-verify.mjs`
-- A trusted local SHRINCSnet regtest node (`bitcoind` on loopback `http://127.0.0.1:<port>`)
+- A trusted local Hashstone or historical SHRINCSnet regtest node (`bitcoind` on loopback `http://127.0.0.1:<port>`)
 
 ## CLI usage
+
+Use `--target hashstone` to require HashCover during both initial and observed-spend review. The companion also calls `getdeploymentinfo` at the reported tip and requires active P2MR without a separate HashCover deployment. It records `provenance.target` on success. This is a consistency check against a trusted node. Pin the [node build](../../hdk/REGTEST.md) separately. Omit the flag to inspect historical SHRINCSnet contracts.
 
 Pass the loopback RPC URL (with explicit port and no embedded credentials) and the node's private `.cookie` file path. Credentials are never accepted in CLI arguments, URLs, or logged in errors.
 
 ```sh
 python3 -B chain_check.py \
   --rpc-url "$REGTEST_RPC_URL" --rpc-cookie "$REGTEST_COOKIE" \
-  --policy approved.json --require-terms --require-backups \
+  --target hashstone --policy approved.json --require-terms --require-backups \
   --require locked --depth 2 archive.hdk borrower.ack lender.ack
 ```
 
@@ -73,7 +75,7 @@ Multiple archived exits (or a cooperative close with identical outputs) can shar
 
 ## Limitations
 
-- **Experimental SHRINCSnet regtest only.** Mainnet, testnet, and signet nodes are rejected.
+- **Experimental regtest only.** Mainnet, testnet, and signet nodes are rejected.
 - **Point-in-time observation.** Reorganizations can reverse any observation. If the tip changes mid-inspection, the check aborts with `TipChangedError`; retry after the node settles. Stale `-txindex` entries (`confirmations == 0`) are ignored.
 - **Unavailable history.** Without `-txindex` (or on a pruned node), already-spent outputs can return `unseen_or_spent` or prevent fetching raw transactions for witness verification. Use `--max-block-scan N` for a bounded scan of unpruned recent blocks.
 - **Scope.** Read-only observation never signs, broadcasts, or makes servicing or maturity decisions. It cannot establish wallet ownership, counterparty identity, or oracle truth. Checking funding input signatures requires a separate `dhc-verify.mjs --funding` review.
@@ -86,8 +88,9 @@ Run from `dhc-verify/chain/`:
 # Offline suite (in-memory node stub + real ../dist/dhc-verify.mjs on local fixtures)
 python3 -B test_core_offline.py
 
-# Isolated disposable SHRINCSnet regtest suite (seed 3721, no existing wallet or dev stack)
-NODESRC=/path/to/shrincsnet bash run_regtest.sh
+# Isolated disposable regtest suite (seed 3721, no existing wallet or dev stack)
+NODESRC=/path/to/hashstone bash run_regtest.sh
+HDK_TARGET=shrincsnet NODESRC=/path/to/shrincsnet bash run_regtest.sh
 ```
 
 `run_regtest.sh` launches two clean regtest nodes (`-txindex=1` and `-txindex=0`) in an isolated temporary directory using `hdk/target/release` binaries and `../dist/dhc-verify.mjs`.

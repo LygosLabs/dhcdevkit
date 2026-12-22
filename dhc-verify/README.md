@@ -1,6 +1,6 @@
 # DHC Verify
 
-A borrower or lender can inspect a proposed agreement and verify its signed exits locally. These tools use experimental HDK v1 on SHRINCSnet regtest. Use synthetic data and test coins only. The HTML and CLI never sign, broadcast or call a node. The HTML is fully offline. The CLI makes requests only when given an explicit loopback oracle URL.
+A borrower or lender can inspect a proposed agreement and verify its signed exits locally. These tools use experimental HDK v1 on Hashstone and historical SHRINCSnet regtest. Use synthetic data and test coins only. The HTML and CLI never sign, broadcast or call a node. The HTML is fully offline. The CLI makes requests only when given an explicit loopback oracle URL.
 
 ## Try the standalone verifier
 
@@ -51,7 +51,29 @@ node "$v" --require-terms --require-backups --policy "$a/reference.json" \
 | 0 | `match` | The six basic references, all requested comparisons, both participant exit batches and the oracle signatures verified. |
 | 2 | `incomplete` | Required reference values, signatures or acknowledgments are missing. Inspect `missing`, `signatures` and `evidence.backups` separately. |
 | 1 | `mismatch` | An expectation differs. The report lists fields and up to 24 specific differences. This takes precedence over missing evidence. |
-| 1 | `error` | Invalid input or failed verification. The CLI writes the error to stderr. |
+| 1 | `error` | Invalid input, unsupported target, target incompatibility or failed verification. The CLI writes the error to stderr. |
+
+### Target compatibility (`--target hashstone`)
+
+Pass `--target hashstone` on the CLI, select **Hashstone (HashCover / 0xc0 only)** under **Compatibility target** in the standalone HTML, or pass `{ target: "hashstone" }` to `review()`.
+
+* Requires the contract to use the `hash-cover` profile (P2MR tapscript leaf version `0xc0`). Rejects `typed` (`0xc2`) contracts before a positive verdict—including Offer-only checks and restored HDKX exchanges—even if your policy sets `"profile": "typed"`.
+* Rejects any supplied `typed` (`0xc2`) predecessor contract (`--previous`, with either `--lender-psbt` or `--funding`) and any supplied P2MR wallet or predecessor input proof whose witness uses leaf version `0xc2`, another unsupported leaf version, or a non-standard annex.
+* Adds a `target` object to the JSON report (`name`, `requiredProfile`, `requiredLeafVersion`, `contractChecked`, `predecessorsChecked`, `fundingWitnessesVerified`, `bareScriptRootsChecked`, `nodeRulesChecked`), prints a `Target` line in `--summary`, and renders a **Target compatibility** section in the HTML.
+
+```sh
+node dist/dhc-verify.mjs --target hashstone --require-terms --require-backups \
+  --policy walkthrough/initial/reference.json \
+  --funding walkthrough/initial/funding.hex \
+  walkthrough/initial/archive.hdk walkthrough/initial/borrower.ack walkthrough/initial/lender.ack
+```
+
+**Limits of target checking**
+
+* **Bare P2MR script roots and addresses (`bcrt1z...`) cannot prove hidden leaf compatibility.** A P2MR `scriptPubKey` (`5220...`) commits only to a Merkle root. Payout destinations, change outputs, backup leaves, `--address` matches, and unsigned or unverified wallet inputs can still hide incompatible (`0xc2`) leaves behind that root. Require a compatible wallet descriptor or independently verified script for every payout, backup, and change path.
+* **Funding witness scope.** `--funding` cryptographically verifies every wallet and predecessor input witness (P2WPKH, Taproot key-path, DLC 2-of-2 P2WSH, or `0xc0` P2MR payout/predecessor). `--observed` checks only the transaction body and leaves `target.fundingWitnessesVerified` false, though any witness present on a known P2MR input is still rejected if it uses `0xc2` or another incompatible leaf version.
+* **No node rule checks offline.** Offline verification cannot confirm a node's active consensus rules, activation heights, or standard relay policy. Check those separately against a trusted node.
+* **Legacy default preserved.** Omitting `--target` (or leaving the HTML selector on **Default**) preserves existing workflows and historical `typed` fixture replay without changing legacy references.
 
 ### Compare a separately obtained oracle announcement
 

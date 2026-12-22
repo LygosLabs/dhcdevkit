@@ -3,7 +3,7 @@ set -euo pipefail
 unset PYTHONOPTIMIZE
 cd -- "$(dirname -- "$0")"
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}" CARGO_TARGET_DIR="$PWD/target"
-src=$(realpath "${NODESRC:?Set NODESRC to a built SHRINCSnet tree}")
+src=$(realpath "${NODESRC:?Set NODESRC to a built experimental tree}")
 export VERIFIER="$(realpath "${VERIFIER:-../../dhc-verify/dist/dhc-verify.mjs}")"
 test -s "$VERIFIER"
 cargo build --offline --locked --example upgrade

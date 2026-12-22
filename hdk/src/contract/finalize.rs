@@ -120,7 +120,7 @@ impl VerifiedContract {
         if let Some(dlc) = self.offer().dlc.as_ref().filter(|_| i == 0) {
             return dlc.verified_witness(p, prevouts[0].value, false);
         }
-        wallet::funding_witness(p, prevouts, i)
+        wallet::funding_witness(p, prevouts, i, self.target)
     }
 
     fn assemble_funding(

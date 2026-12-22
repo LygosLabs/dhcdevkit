@@ -7,14 +7,14 @@ if [[ "$(uname -s)" != "Linux" ]]; then
 fi
 
 cd "$(dirname "$0")/.."
-NODESRC="${NODESRC:-$PWD/.lab/shrincsnet}"
+NODESRC="${NODESRC:-$PWD/.lab/${HDK_TARGET-hashstone}}"
 src="$(realpath "$NODESRC")"
 test -x "$src/build/bin/bitcoind" || {
   echo "Missing built bitcoind under NODESRC ($NODESRC)" >&2
   exit 1
 }
 test -f "$src/build/test/config.ini" || {
-  echo "Missing SHRINCSnet test config under NODESRC ($NODESRC)" >&2
+  echo "Missing experimental test config under NODESRC ($NODESRC)" >&2
   exit 1
 }
 

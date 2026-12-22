@@ -5,6 +5,8 @@
 //!
 //! Synthetic keys, synthetic coins, and temporary directories only. No mainnet
 //! transactions or production keys.
+#[path = "../src/bin/common/mod.rs"]
+mod cli;
 use anyhow::{Context, Result, bail, ensure};
 use bitcoin::{
     Amount, OutPoint, ScriptBuf, Transaction, TxOut, Txid, Witness,
@@ -23,7 +25,7 @@ use hdk::{
     },
     numeric::{self, Band},
     oracle::Digest,
-    p2mr::{self, Profile},
+    p2mr::{self, Profile, Target},
     signing::{ExitSigner, Mode, StatelessKey},
     wire,
 };
@@ -580,6 +582,7 @@ fn redeem_claim_from_stdin() -> Result<()> {
         script_pubkey: ScriptBuf::from_bytes(hex::decode(&req.collateral_script_hex)?),
     };
     let claim = Claim::open(&claim_bytes, approved, req.funding_outpoint, &coin)?;
+    cli::target()?.check_profile(claim.profile())?;
     let tx = claim.settle(&req.receipt)?;
     ensure!(
         tx.output == claim.transaction().output,
@@ -644,7 +647,8 @@ fn verify_mined_from_stdin() -> Result<()> {
         offer_id,
         req.funding_outpoint,
         &collateral,
-    )?;
+    )?
+    .for_target(cli::target()?)?;
     schedule.verify_offer(&external_event, ready.offer())?;
     let tx: Transaction = deserialize_hex(&req.mined_tx_hex).context("decode mined_tx_hex")?;
     let Spend::Outcome { label, oracles } = ready.identify_spend(&tx, None)? else {
@@ -1071,10 +1075,7 @@ fn run_offline() -> Result<()> {
         schedule.labels()
     );
 
-    let mut typed_bands = None;
-    let mut typed_numeric = None;
-
-    for profile in [Profile::Typed, Profile::HashCover] {
+    let compare = |profile| -> Result<_> {
         let liquidator = payout_script(profile)?;
         let borrower = payout_script(profile)?;
         let payouts = price_sweep_payouts(&liquidator, &borrower);
@@ -1132,18 +1133,17 @@ fn run_offline() -> Result<()> {
             numeric_setup.max_3_of_3_vbytes,
         );
 
-        if profile == Profile::Typed {
-            typed_bands = Some(band_setup);
-            typed_numeric = Some(numeric_setup);
-        }
+        Ok((band_setup, numeric_setup))
+    };
+    if cli::target()? == Target::Shrincsnet {
+        compare(Profile::Typed)?;
     }
+    let profile = Profile::HashCover;
+    let (band_setup, numeric_setup) = compare(profile)?;
 
     println!(
         "Verified all {PRICE_COUNT} prices (0..=65,535): 100% payout parity with numeric::payouts."
     );
-
-    let band_setup = typed_bands.context("missing typed bands setup")?;
-    let numeric_setup = typed_numeric.context("missing typed numeric setup")?;
 
     // 0. Equal prices (35,000 / 35,000 / 35,000): both numeric and bands reach VerifiedContract with identical payouts.
     let (eq_case, eq_tx, _) = run_price_comparison(
@@ -1326,11 +1326,11 @@ fn run_offline() -> Result<()> {
         shifted_schedule.label(0) == schedule.label(0),
         "first range label is intentionally shared"
     );
-    let liquidator = payout_script(Profile::Typed)?;
-    let borrower = payout_script(Profile::Typed)?;
+    let liquidator = payout_script(profile)?;
+    let borrower = payout_script(profile)?;
     let shifted_menu = shifted_schedule.payouts(&price_sweep_payouts(&liquidator, &borrower))?;
     let shifted_setup = build_contract(
-        Profile::Typed,
+        profile,
         shifted_schedule.event_id(&external_event),
         shifted_menu,
         None,
@@ -1425,7 +1425,9 @@ fn main() -> Result<()> {
         let raw = args
             .get(i + 1)
             .context("expected typed or hashcover after --profile")?;
-        let report = run_node_profile(parse_profile(raw)?)?;
+        let profile = parse_profile(raw)?;
+        cli::target()?.check_profile(profile)?;
+        let report = run_node_profile(profile)?;
         println!("{}", serde_json::to_string(&report)?);
         return Ok(());
     }

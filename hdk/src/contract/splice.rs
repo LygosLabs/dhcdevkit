@@ -12,6 +12,8 @@ impl VerifiedContract {
     pub(super) fn amendment_message(&self, next: &Self) -> Result<(usize, Digest)> {
         let old = &self.archive.offer;
         let new = &next.archive.offer;
+        self.target.check_profile(new.terms.profile)?;
+        next.target.check_profile(old.terms.profile)?;
         let (index, prevouts) = if let Some(f) = &new.funding {
             let index = f
                 .inputs

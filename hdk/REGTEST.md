@@ -1,23 +1,36 @@
 # Independent block validation
 
-The [runner](tools/regtest.py) starts a fresh, disposable regtest using the [pinned SHRINCSnet source](https://github.com/shrincsnet/bitcoin-dev/tree/52785a92f5cbfa7af4be66354b151d7717b0b38f). The test framework creates synthetic source coins. For legacy demo funding its MiniWallet supplies a test witness. For the separate-participant and quorum cases, the Rust helpers sign P2MR wallet inputs. Every test uses one disposable node, with P2MR and HashCover enabled at height one and nonstandard transactions disabled. `typed` denotes the experimental typed SHRINCS script path. Neither profile in this suite uses a P-521 fast path.
+Use only disposable regtest chains and test coins. Run these commands from `hdk/` on Linux with Python 3.14, CMake, a C++ compiler, Boost and the usual Bitcoin Core build dependencies. The [build script](../scripts/build-node.sh) fetches a pinned commit into a **new** directory. Skip that step for an existing build.
 
-Use a Linux environment with Python 3.14, CMake, a C++ compiler, Boost development headers and the usual Bitcoin Core build dependencies. Build the Rust CLI first to populate Cargo's local cache. If you already have a compiled checkout, set NODESRC to its absolute path and run the last command.
+## Hashstone
+
+The default [runner](tools/regtest.py) uses the [Hashstone P-521 branch at fc7e394](https://github.com/bitcoin-hashcover/bitcoin/tree/fc7e394785c2c70f05c30cbb8a4d0d2d11cdb748). The same HashCover settlements also work on [p2mr-checkshrincs at 4c336d6](https://github.com/bitcoin-hashcover/bitcoin/tree/4c336d64cf471d601f71f3a977fc706adaaaac28) without P-521.
 
 ~~~sh
-export CARGO_TARGET_DIR="$PWD/target"
+export HDK_TARGET=hashstone NODESRC="$PWD/.lab/hashstone"
+../scripts/build-node.sh
+export CARGO_TARGET_DIR="$PWD/target" HDK_BIN_DIR="$PWD/target/release"
 cargo build --locked --release --bins --examples
-export HDK_BIN_DIR="$CARGO_TARGET_DIR/release"
-export NODESRC="$PWD/.lab/shrincsnet"
-git clone https://github.com/shrincsnet/bitcoin-dev.git "$NODESRC"
-git -C "$NODESRC" checkout --detach 52785a92f5cbfa7af4be66354b151d7717b0b38f
-cmake -S "$NODESRC" -B "$NODESRC/build" -DBUILD_TESTS=OFF -DENABLE_IPC=OFF \
-  -DENABLE_WALLET=OFF -DBUILD_CLI=OFF -DBUILD_BITCOIN_BIN=OFF -DWITH_ZMQ=OFF
-cmake --build "$NODESRC/build" --target bitcoind -j4
+bash tools/regtest.sh
+~~~
+
+Hashstone activates P2MR with `-testactivationheight=p2mr@1`. CHECKSHRINCS uses ordinary `0xc0` leaves and signature key version 3. A Typed `0xc2` leaf has no such enforcement on this target. The script root alone cannot establish compatibility. Authenticate the full script description before accepting a wallet destination. The runner checks the deployment layout after activation, which catches a wrong test tree but cannot authenticate the node binary.
+
+The optional `--p521-payout` test requires the P-521 branch. It pays a HashCover repayment to a separate P-521 recipient, uses the node's test signer for the sweep, checks that a changed payout is refused and mines the valid spend. The contract itself still uses two SHRINCS signatures.
+
+For the complete suite run `./scripts/check.sh` from the repository root, then `HDK_TEST_P521=1 ./scripts/regtest.sh` with the exported variables above. Omit `HDK_TEST_P521` on a node without that extension. This also exercises wallet funding, DLC upgrades, observer restarts, witness changes, DHC Verify and chain reorganizations. Keep Python assertions enabled.
+
+## Historical SHRINCSnet
+
+Use the [52785a9 node](https://github.com/shrincsnet/bitcoin-dev/tree/52785a92f5cbfa7af4be66354b151d7717b0b38f) to reproduce the two-profile measurements below. This node requires both `p2mr@1` and `hashcover@1`. The same runner enables both and compares Typed with HashCover.
+
+~~~sh
+export HDK_TARGET=shrincsnet NODESRC="$PWD/.lab/shrincsnet"
+../scripts/build-node.sh
 HDK_SCALE=1 bash tools/regtest.sh
 ~~~
 
-Use `NODESRC="$PWD/.lab/shrincsnet" bash tools/regtest.sh` to rerun against an existing checkout. Keep Python assertions enabled. See [measurement schedules](MEASUREMENTS.md) for the long recovery drill, portable recipient and full-file checks, price bands, and sponsored renewals. The SDK’s [first-use option](FIRST-USE.md) is exercised separately from the default joint signer. The script runs on regtest and does not use a public faucet.
+See [measurement schedules](MEASUREMENTS.md) for recovery, price bands and sponsored renewals. Each run uses synthetic coins and disposable nodes with nonstandard transactions disabled.
 
 ## Recorded run
 

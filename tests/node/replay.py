@@ -7,6 +7,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from node_rules import CLI_PROFILES, LEGACY, activation_args, check_node
 from participants import observer
 from test_framework.key import TaggedHash
 from test_framework.messages import COIN, CTransaction, ser_string, tx_from_hex
@@ -159,8 +160,7 @@ class Replay(BitcoinTestFramework):
             [
                 "-networkactive=0",
                 "-acceptnonstdtxn=0",
-                "-testactivationheight=p2mr@1",
-                "-testactivationheight=hashcover@1",
+                *activation_args(),
             ]
         ]
 
@@ -637,8 +637,9 @@ class Replay(BitcoinTestFramework):
         assert self.node.getconnectioncount() == 0
         self.wallet = MiniWallet(self.node)
         self.generate(self.wallet, 110)
+        check_node(self.node)
         reports, sizes, observer_reports, partial_sizes = {}, {}, {}, {}
-        for profile in ("typed", "hashcover"):
+        for profile in CLI_PROFILES:
             self.profile = profile
             self.rejections = {}
             with subprocess.Popen(
@@ -657,16 +658,22 @@ class Replay(BitcoinTestFramework):
                 "%s confirmed lock, top-up, noncanonical [11,1,11] exit and canonical reorg",
                 profile,
             )
-        assert reports["typed"] == reports["hashcover"]
-        assert observer_reports["typed"] == observer_reports["hashcover"]
-        summary = {"mined": sizes, "checked_in_each_profile": reports["typed"]}
+        if LEGACY:
+            assert reports["typed"] == reports["hashcover"]
+            assert observer_reports["typed"] == observer_reports["hashcover"]
+        summary = {"mined": sizes, "checked_in_each_profile": reports["hashcover"]}
+        observer_summary = {
+            "partial_exit": partial_sizes,
+            "checked_in_each_profile": observer_reports["hashcover"],
+        }
+        for filename, result, key in (("summary.json", summary, "mined"), ("observer.json", observer_summary, "partial_exit")):
+            expected = json.loads(Path(filename).read_text())
+            if not LEGACY:
+                del expected[key]["typed"]
+            assert result == expected, (filename, result, expected)
         Path("target/latest.json").write_text(
             json.dumps(summary, indent=2, sort_keys=True) + "\n"
         )
-        observer_summary = {
-            "partial_exit": partial_sizes,
-            "checked_in_each_profile": observer_reports["typed"],
-        }
         Path("target/observer.json").write_text(
             json.dumps(observer_summary, indent=2, sort_keys=True) + "\n"
         )

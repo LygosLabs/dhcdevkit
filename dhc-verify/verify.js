@@ -14,7 +14,14 @@ import { checkAnnouncements } from "./oracle.js";
 import { compare, destinations } from "./comparison.js";
 import { readRecord } from "./json.js";
 import { inspectEvidence } from "./evidence.js";
-export { MAX_FRAME_SIZE, MAX_EXCHANGE_TRANSCRIPT_SIZE };
+import {
+  TARGETS,
+  HASHSTONE_LIMITS,
+  parseTarget,
+  checkContractProfile,
+  targetReport,
+} from "./target.js";
+export { MAX_FRAME_SIZE, MAX_EXCHANGE_TRANSCRIPT_SIZE, TARGETS };
 export const PINS_LIMIT = 64 * 1024;
 
 export const required = [
@@ -107,6 +114,7 @@ function fundingPlan({ terms, funding }) {
 }
 
 export async function review(verifier, frames, expected = "{}", options = {}) {
+  const target = parseTarget(options.target);
   const policy = readPolicy(expected);
   let exchange = null;
   if (options.exchange !== undefined || options.pins !== undefined) {
@@ -174,11 +182,12 @@ export async function review(verifier, frames, expected = "{}", options = {}) {
   if (archive) contract = verifier.verifyArchive(archive, v.offerId);
   else if (sign) contract = verifier.verifySign(frame, accept, sign, v.offerId);
   else if (accept) verifier.verifyAccept(frame, accept, v.offerId);
+  checkContractProfile(target, v.profile, "contract");
 
   const evidence = await inspectEvidence(
     verifier,
     { contract, archive, offer, accept, sign, acks, id: v.offerId, verifiedOffer: v },
-    options,
+    { ...options, target },
   );
   const { oracleKeys, threshold, bits } = v.oraclePolicy;
   const actual = {
@@ -222,12 +231,23 @@ export async function review(verifier, frames, expected = "{}", options = {}) {
     borrower: Boolean(archive || sign),
   };
   const pendingBackups = evidence.backups.required && acks.length !== 2;
+  let reportLimits = limits;
+  if (v.dlc) {
+    reportLimits +=
+      " DLC terms are compared with your local reference. Authenticate the old messages with DDK and verify the previous coin independently.";
+  }
+  if (target) reportLimits += " " + HASHSTONE_LIMITS;
   return {
     verdict: mismatches.length
       ? "mismatch"
       : missing.length || !signatures.borrower || pendingBackups
         ? "incomplete"
         : "match",
+    target: targetReport(
+      target,
+      options.previous?.length ?? 0,
+      evidence.funding?.witnessesVerified,
+    ),
     signatures,
     exchange,
     evidence,
@@ -250,8 +270,6 @@ export async function review(verifier, frames, expected = "{}", options = {}) {
     collateralOutpoint: v.collateralOutpoint.outpoint,
     collateralScript: v.collateralOutput.scriptPubkeyHex,
     exitTxids: v.exits.map((e) => e.unsignedTxid),
-    limits: v.dlc
-      ? limits + " DLC terms are compared with your local reference. Authenticate the old messages with DDK and verify the previous coin independently."
-      : limits,
+    limits: reportLimits,
   };
 }

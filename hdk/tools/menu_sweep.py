@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 
 import wire
 from batch_timings import CAPACITY, positions
+from node_rules import CLI_PROFILES, check_node
 from recovery_matrix import run, verify_portable
 from regtest import LoanTests
 from test_framework.messages import CTransaction, from_hex
@@ -96,7 +97,7 @@ class MenuSweep(LoanTests):
 
     def add_options(self, parser):
         parser.add_argument("--report", type=Path, required=True)
-        parser.add_argument("--profile", choices=["typed", "hashcover"])
+        parser.add_argument("--profile", choices=CLI_PROFILES)
         parser.add_argument("--mode", choices=CAPACITY)
         parser.add_argument(
             "--portable", type=Path, help="run a fresh Node client for every outcome"
@@ -124,6 +125,7 @@ class MenuSweep(LoanTests):
         self.hdk = Path(os.environ["HDK_BIN_DIR"]).resolve(strict=True) / "hdk"
         self.wallet = MiniWallet(self.node)
         self.generate(self.wallet, 110)
+        check_node(self.node)
         claims = self.options.claims or self.options.claim_client is not None
         self.total = 0
         with self.options.report.open("x", newline="") as f:
@@ -157,7 +159,7 @@ class MenuSweep(LoanTests):
             for mode, limit in CAPACITY.items():
                 if self.options.mode and mode != self.options.mode:
                     continue
-                for profile in ["typed", "hashcover"]:
+                for profile in CLI_PROFILES:
                     if self.options.profile and profile != self.options.profile:
                         continue
                     with TemporaryDirectory(prefix="hdk-sweep-") as tmp:

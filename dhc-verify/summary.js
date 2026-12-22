@@ -10,7 +10,7 @@ export function refundDescription(value) {
   return value < 500000000 ? "Timeout at height " + value : "Refund · " + lockDescription(value);
 }
 
-export function overview({ actual, evidence, signatures }) {
+export function overview({ actual, evidence, signatures, target }) {
   const { lockedSats, exitFeeSats, exits, threshold, oracleKeys } = actual;
   const timeout = exits.find((e) => e.kind === "timeout");
   const net = BigInt(lockedSats) - BigInt(exitFeeSats);
@@ -18,6 +18,19 @@ export function overview({ actual, evidence, signatures }) {
   const a = evidence.announcements;
   const { backups } = evidence;
   return [
+    ...(target
+      ? [
+          [
+            "Target",
+            target.name +
+              " (" +
+              target.requiredProfile +
+              " / " +
+              target.requiredLeafVersion +
+              " only · bare script roots unverified)",
+          ],
+        ]
+      : []),
     ["Collateral", sats(lockedSats) + " locked · " + sats(exitFeeSats) + " exit fee"],
     ["Net payout", sats(net) + " across the winning outputs"],
     ["Possible exits", exits.length + " total · " + split + " with multiple outputs"],

@@ -6,7 +6,7 @@ use hdk::contract::events::Receipt;
 use hdk::{
     contract::{self, Archive, PartyKeys, Reserve, Terms, Timeout, VerifiedContract},
     oracle::{self, Digest},
-    p2mr::{self, Profile},
+    p2mr::{self, Profile, Target},
     signing::{ExitSigner, Mode, StatelessKey},
 };
 use std::{
@@ -32,7 +32,8 @@ enum Signers {
 pub struct Demo {
     /// New directory. Existing runs are never overwritten.
     dir: PathBuf,
-    #[arg(long, value_enum, default_value = "typed")]
+    /// Typed is for legacy SHRINCSnet tests only. HDK_TARGET=hashstone rejects it.
+    #[arg(long, value_enum, default_value = "hashcover")]
     profile: Rules,
     /// Borrower first. Mixed uses a stateless borrower and stateful lender.
     #[arg(long, value_enum, default_value = "stateful")]
@@ -104,16 +105,13 @@ struct State {
 impl Demo {
     fn loan(
         &self,
+        profile: Profile,
         source: OutPoint,
         sats: u64,
         reserve: Option<Reserve>,
         oracle_key: &Digest,
         attester: &StatelessKey,
     ) -> Result<State> {
-        let profile = match self.profile {
-            Rules::Typed => Profile::Typed,
-            Rules::Hashcover => Profile::HashCover,
-        };
         let wallet = || {
             p2mr::payout(
                 profile,
@@ -207,7 +205,12 @@ impl Demo {
         })
     }
 
-    pub fn run(self) -> Result<()> {
+    pub fn run(self, target: Target) -> Result<()> {
+        let profile = match self.profile {
+            Rules::Typed => Profile::Typed,
+            Rules::Hashcover => Profile::HashCover,
+        };
+        target.check_profile(profile)?;
         let key = nonce()?;
         let signer = StatelessKey::fresh()?;
         let source = match self.source {
@@ -215,14 +218,14 @@ impl Demo {
             None => OutPoint::new(Txid::from_byte_array(nonce()?), 0),
         };
         ensure!(!self.dir.exists(), "demo directory already exists");
-        let first = self.loan(source, 10_000_000, None, &key, &signer)?;
+        let first = self.loan(profile, source, 10_000_000, None, &key, &signer)?;
         let next = if self.top_up {
             let (outpoint, script_pubkey) = match (self.reserve, &self.reserve_script) {
                 (Some(coin), Some(script)) => (coin, script.clone()),
                 _ => (
                     OutPoint::new(Txid::from_byte_array(nonce()?), 0),
                     p2mr::payout(
-                        first.ready.archive().offer.terms.profile,
+                        profile,
                         StatelessKey::fresh()?.public_key(),
                         StatelessKey::fresh()?.public_key(),
                     )?,
@@ -236,6 +239,7 @@ impl Demo {
                 },
             };
             Some(self.loan(
+                profile,
                 first.ready.outpoint(),
                 11_990_000,
                 Some(reserve),
@@ -243,7 +247,14 @@ impl Demo {
                 &signer,
             )?)
         } else if self.rollover {
-            Some(self.loan(first.ready.outpoint(), 9_990_000, None, &key, &signer)?)
+            Some(self.loan(
+                profile,
+                first.ready.outpoint(),
+                9_990_000,
+                None,
+                &key,
+                &signer,
+            )?)
         } else {
             None
         };

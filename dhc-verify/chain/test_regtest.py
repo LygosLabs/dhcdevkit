@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Disposable isolated SHRINCSnet regtest suite for chain_check.py.
+"""Disposable isolated regtest suite for chain_check.py.
 
 Uses the current hdk/target/release binaries and standalone ../dist/dhc-verify.mjs
 against fresh isolated regtest nodes with synthetic keys and test coins only.
@@ -24,14 +24,14 @@ VERIFIER_CLI = VERIFY_DIR / "dist" / "dhc-verify.mjs"
 sys.path.insert(0, str(CHAIN_DIR))
 sys.path.insert(0, str(HDK_TOOLS))
 
+import chain_check as cc
 import wire
+from node_rules import CLI_PROFILES, LEGACY, PROFILES, activation_args, check_node
 from participants import Lab, coin, invoke, output, save
 from test_framework.messages import CTransaction, from_hex
 from test_framework.test_framework import BitcoinTestFramework
 from test_framework.util import rpc_port
 from test_framework.wallet import MiniWallet
-
-import chain_check as cc
 
 
 def write_json(path: Path, data: dict) -> Path:
@@ -76,8 +76,7 @@ class ChainCompanionRegtest(BitcoinTestFramework):
         self.setup_clean_chain = True
         base_args = [
             "-acceptnonstdtxn=0",
-            "-testactivationheight=p2mr@1",
-            "-testactivationheight=hashcover@1",
+            *activation_args(),
         ]
         # Node 0 has -txindex=1; Node 1 has -txindex=0 to exercise both node configs.
         self.extra_args = [
@@ -98,10 +97,12 @@ class ChainCompanionRegtest(BitcoinTestFramework):
         self.wallet = MiniWallet(self.node_idx)
         self.generate(self.wallet, 110)
         self.sync_blocks()
+        for node in self.nodes:
+            check_node(node)
 
         # 1. Full funding + settlement + rollback under both profiles.
         for profile, label, expect_ambiguous in (
-            ("typed", "liquidate", False),
+            (PROFILES[0], "liquidate", False),
             ("hash-cover", "repay", True),
         ):
             with tempfile.TemporaryDirectory() as scratch:
@@ -110,19 +111,19 @@ class ChainCompanionRegtest(BitcoinTestFramework):
                 )
 
         # 2. Compact top-up offer (input 0 compact/null, input 1 explicit) under both profiles.
-        for profile in ("typed", "hashcover"):
+        for profile in CLI_PROFILES:
             with tempfile.TemporaryDirectory() as scratch:
                 self.exercise_compact_topup(Path(scratch), profile)
 
         # 3. Cooperative / mutual close classification (distinct outputs and identical body).
         with tempfile.TemporaryDirectory() as scratch:
-            self.exercise_mutual_close(Path(scratch), "typed", same_body=False)
+            self.exercise_mutual_close(Path(scratch), PROFILES[0], same_body=False)
 
         with tempfile.TemporaryDirectory() as scratch:
             self.exercise_mutual_close(Path(scratch), "hash-cover", same_body=True)
 
         self.log.info(
-            "All SHRINCSnet regtest chain companion checks passed across both profiles, "
+            "All regtest chain companion checks passed across selected profiles, "
             "compact and full offers, pending/confirmed/rollback states, witness checks, "
             "and txindex on/off."
         )
@@ -141,6 +142,7 @@ class ChainCompanionRegtest(BitcoinTestFramework):
                 sys.executable,
                 "-B",
                 str(CHAIN_DIR / "chain_check.py"),
+                *([] if LEGACY else ["--target", "hashstone"]),
                 "--rpc-url",
                 url,
                 "--rpc-cookie",
@@ -279,9 +281,12 @@ class ChainCompanionRegtest(BitcoinTestFramework):
 
         # CLI wrapper + ReadOnlyRpc matches direct Python core byte-for-byte.
         cli_rep = self._run_cli_against_node0(policy_path, loan.archive)
-        py_rep = cc.inspect_contract_chain(
-            self.node_idx, vrep, verifier_source="local_cli"
+        py_rep = cc.inspect_local_contract(
+            self.node_idx, [loan.archive], policy_path=policy_path,
+            target=None if LEGACY else "hashstone",
         )
+        if not LEGACY:
+            assert py_rep["provenance"]["target"] == "hashstone"
         assert cc.format_report(cli_rep) == cc.format_report(py_rep)
 
         without_acks = cc.inspect_local_contract(

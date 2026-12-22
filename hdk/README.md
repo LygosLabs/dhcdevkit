@@ -1,10 +1,18 @@
 # DHC Dev Kit · Rust SDK
 
-HDK is an experimental Rust library for building two-party Discreet Hash Contracts (DHCs) on [SHRINCSnet regtest](https://github.com/shrincsnet/bitcoin-dev/tree/52785a92f5cbfa7af4be66354b151d7717b0b38f). Before funding, the parties agree on the exact transactions for each outcome and sign them with SHRINCS. An independent oracle later publishes the opening for an outcome. Anyone holding that opening and a complete archive can assemble the corresponding transaction. Its payouts are already fixed.
+HDK is an experimental Rust library for building two-party Discreet Hash Contracts (DHCs) on [Hashstone and legacy SHRINCSnet regtest](REGTEST.md). Before funding, the parties agree on the exact transactions for each outcome and sign them with SHRINCS. An independent oracle later publishes the opening for an outcome. Anyone holding that opening and a complete archive can assemble the corresponding transaction. Its payouts are already fixed.
 
 **Alpha 0.2.0-alpha.3 · test coins only.** The examples discard keys. Never fund their outputs. The experimental rules do not apply on Bitcoin mainnet. The crate is [MIT licensed](../LICENSE) and available from this checkout. Cargo registry publication is disabled.
 
 The current Rust source uses a revised contract API. [Migrate a caller](MIGRATION.md) to the new names and external signing flow. Saved v1 messages and backups keep their original encoding.
+
+## Select a target before signing
+
+Use `Profile::HashCover` (the default) and `hdk::p2mr::Target::Hashstone` for new work. Check each proposed profile with `target.check_profile(profile)?` before constructing wallet scripts. Apply `.for_target(target)?` to the observed or restored `Exchange` before approval and to a separately verified or restored `VerifiedContract` before wallet handoff. This checks the contract and enforces the selected rules when signing or verifying funding and splices. `Target::check_inputs` checks disclosed P2MR paths against ordered prevouts. Use the full funding verifier for signature checks.
+
+The target is local configuration. Reapply it after each restart. Untargeted readers can still verify either historical v1 profile. A P2MR address hides its script versions, so independently reconstruct every payout and change address. Hashstone reserves Typed leaves (`0xc2`) for upgrades. Never use them to protect funds there.
+
+For the Rust command line, export `HDK_TARGET=hashstone` to require HashCover. New demo contracts and wallet keys default to HashCover. Leaving the variable unset also permits explicit legacy profiles and reading historical files. For a two-profile regtest set `HDK_TARGET=shrincsnet` with the matching [node build](REGTEST.md). DHC Verify takes its own `--target hashstone` flag.
 
 ## Which example fits?
 
@@ -115,7 +123,7 @@ python3 -B tools/participants.py target/release --check-restarts
 "$HDK" demo "$work/auction" --profile hashcover --lots --outcome liquidate-07-85
 "$HDK" quote "$work/auction/offer.hdk" --borrower stateful --lender stateful
 "$HDK" identify "$work/auction/archive.hdk" "$work/auction/funding.hex" "$work/auction/exit.hex" --approved "$work/auction/approved.id"
-"$HDK" demo "$work/roll" --profile typed --mode mixed --rollover --outcome liquidate-02
+"$HDK" demo "$work/roll" --profile hashcover --mode mixed --rollover --outcome liquidate-02
 "$HDK" demo "$work/reserve" --profile hashcover --top-up --outcome repay
 "$HDK" demo "$work/stateless" --mode stateless --outcome cancel
 "$HDK" demo "$work/timeout" --outcome timeout --height 500

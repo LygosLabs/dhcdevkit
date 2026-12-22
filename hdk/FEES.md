@@ -48,10 +48,10 @@ Requires the pinned SHRINCSnet `52785a9` checkout with a built `bitcoind` under 
 
 ```sh
 export CARGO_TARGET_DIR="$PWD/target"
-NODESRC="$PWD/.lab/shrincsnet" bash tools/sponsor_regtest.sh
+HDK_TARGET=shrincsnet NODESRC="$PWD/.lab/shrincsnet" bash tools/sponsor_regtest.sh
 ```
 
-`tools/sponsor_regtest.sh` defaults `NODESRC` to `.lab/shrincsnet` and passes `--portseed=3901` explicitly so it runs independently of `tools/regtest.sh`.
+`tools/sponsor_regtest.sh` defaults `NODESRC` to `.lab/hashstone` or `.lab/shrincsnet` according to the selected [target](REGTEST.md) and passes `--portseed=3901` explicitly so it runs independently of `tools/regtest.sh`.
 
 ## Recorded regtest evidence
 

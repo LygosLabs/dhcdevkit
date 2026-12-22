@@ -13,6 +13,7 @@ use hdk::contract::{
         ChangePolicy, FeeRate, ParentExit, SponsorInput, SponsorPlan, WitnessKind, find_anchor_vout,
     },
 };
+use hdk::p2mr::Target;
 use std::path::{Path, PathBuf};
 
 #[derive(Args)]
@@ -47,7 +48,7 @@ fn tx(path: &Path) -> Result<Transaction> {
 }
 
 impl Sponsor {
-    pub fn execute(self) -> Result<Vec<u8>> {
+    pub fn execute(self, target: Target) -> Result<Vec<u8>> {
         let parent = tx(&self.parent)?;
 
         ensure!(
@@ -60,11 +61,16 @@ impl Sponsor {
             .map(|p| tx(p))
             .collect::<Result<Vec<_>>>()?;
         let vout = find_anchor_vout(&parent)?;
-        let parent =
-            ParentExit::from_funding_transactions(parent, &sources, vout, WitnessKind::P2A)?;
+        let parent = ParentExit::from_funding_transactions_for_target(
+            parent,
+            &sources,
+            vout,
+            WitnessKind::P2A,
+            target,
+        )?;
         let coin: Reserve = serde_json::from_slice(&files::bytes(&self.coin)?)?;
         let change = ChangePolicy::RequireChange(coin.output.script_pubkey.clone());
-        let (profile, other) = crate::funding::wallet_info(&self.wallet)?;
+        let (profile, other) = crate::funding::wallet_info(target, &self.wallet)?;
         let plan = SponsorPlan::new(
             parent,
             vec![SponsorInput::p2mr(coin, profile)?],

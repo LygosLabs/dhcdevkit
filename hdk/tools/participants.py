@@ -99,8 +99,8 @@ class Lab:
         self.peer = binaries / "hdk-peer"
         self.oracle = binaries / "hdk-oracle"
         self.cli = binaries / "hdk"
-        self.profile = profile
-        self.rules = ["--hashcover"] if profile == "hash-cover" else []
+        self.profile = wire.profile(profile)
+        self.rules = ["--hashcover" if self.profile == "hash-cover" else "--typed"]
         self.service = root / "oracle"
         self.identity = self.start_oracle()
         self.wallet = root / "wallet"
@@ -459,7 +459,22 @@ class Lab:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binaries", type=Path)
-    parser.add_argument("--hashcover", action="store_true")
+    profiles = parser.add_mutually_exclusive_group()
+    profiles.add_argument(
+        "--hashcover",
+        dest="profile",
+        action="store_const",
+        const="hash-cover",
+        help="use HashCover (default)",
+    )
+    profiles.add_argument(
+        "--typed",
+        dest="profile",
+        action="store_const",
+        const="typed",
+        help="use Typed for legacy SHRINCSnet tests only",
+    )
+    parser.set_defaults(profile="hash-cover")
     parser.add_argument("--mixed", action="store_true")
     parser.add_argument("--liquidate", action="store_true")
     parser.add_argument(
@@ -469,11 +484,7 @@ def main():
     )
     args = parser.parse_args()
     with TemporaryDirectory() as root:
-        lab = Lab(
-            args.binaries.resolve(),
-            Path(root),
-            "hash-cover" if args.hashcover else "typed",
-        )
+        lab = Lab(args.binaries.resolve(), Path(root), args.profile)
         source = coin(os.urandom(32).hex() + ":1", 10_500_000, lab.script)
         loan = lab.prepare(
             "loan", [source], 10_000_000, 490_000, mixed=args.mixed, checks=True

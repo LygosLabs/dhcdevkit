@@ -12,6 +12,7 @@ const usage = [
   "--exchange state.hdkx      Restore a saved exchange instead of individual frames.",
   "--pins local-pins.json     Separate trusted local record. Never take it from a courier.",
   "--policy expected.json     Compare with your own reference.",
+  "--target TARGET            Use hashstone to require HashCover (0xc0) and reject Typed (0xc2).",
   "--summary                 Print a plain-language review instead of JSON.",
   "--announcement file.json  Compare one raw signed announcement per oracle, in any order.",
   "--oracle-url URL           Query http://127.0.0.1:PORT in trusted oracle order. Repeat per key.",
@@ -81,7 +82,7 @@ function parse(args) {
     else if (arg === "--pins") options.pins = read(args.shift(), PINS_LIMIT);
     else if (arg === "--policy") policy = read(args.shift());
     else if (arg === "--require-terms") options.requireTerms = true;
-    else if (["--address", "--outcome", "--payout-sats"].includes(arg)) {
+    else if (["--address", "--outcome", "--payout-sats", "--target"].includes(arg)) {
       const val = args.shift();
       if (!val || val.startsWith("--")) throw new Error("Missing value for " + arg);
       options[arg === "--payout-sats" ? "payoutSats" : arg.slice(2)] = val;

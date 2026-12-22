@@ -40,6 +40,7 @@ REPORT_LIMITS = (
 READ_ONLY_RPC_METHODS = frozenset(
     {
         "getblockchaininfo",
+        "getdeploymentinfo",
         "getblockheader",
         "getblockhash",
         "getblock",
@@ -1212,6 +1213,7 @@ def run_local_verifier(
     frame_paths: list[Path | str],
     *,
     policy_path: Path | str | None = None,
+    target: str | None = None,
     require_terms: bool = False,
     require_backups: bool = False,
     exchange: Path | None = None,
@@ -1235,6 +1237,10 @@ def run_local_verifier(
         )
     cli = Path(verifier_cli).resolve(strict=True)
     cmd = [node_bin, str(cli)]
+    if target is not None:
+        if target != "hashstone":
+            raise ChainCheckError("Unknown verifier target")
+        cmd.extend(["--target", target])
     if require_terms:
         cmd.append("--require-terms")
     if require_backups:
@@ -1267,6 +1273,8 @@ def run_local_verifier(
             f"Local verifier rejected contract: {parsed.get('message', 'unknown error')}"
         )
     validate_verifier_report(parsed)
+    if target == "hashstone" and parsed["actual"].get("profile") != "hash-cover":
+        raise ChainCheckError("Hashstone requires a HashCover contract")
     if proc.returncode != _VERDICT_EXIT_CODES[parsed["verdict"]]:
         raise ChainCheckError("Unexpected verifier exit code")
     return parsed
@@ -1277,6 +1285,7 @@ def inspect_local_contract(
     frame_paths: list[Path | str],
     *,
     policy_path: Path | str | None = None,
+    target: str | None = None,
     require_terms: bool = False,
     require_backups: bool = False,
     exchange: Path | None = None,
@@ -1296,6 +1305,7 @@ def inspect_local_contract(
             frame_paths,
             policy_path=policy_path,
             verifier_cli=verifier_cli,
+            target=target,
             require_terms=require_terms,
             require_backups=require_backups,
             exchange=exchange,
@@ -1307,6 +1317,14 @@ def inspect_local_contract(
     report = inspect_contract_chain(
         rpc, initial, max_block_scan=max_block_scan, verifier_source="local_cli"
     )
+    if target == "hashstone":
+        tip = report["provenance"]["tipHash"]
+        deployments = rpc.getdeploymentinfo(tip)["deployments"]
+        if not deployments.get("p2mr", {}).get("active") or "hashcover" in deployments:
+            raise ChainCheckError("Expected active P2MR and Hashstone deployment layout")
+        if rpc.getblockchaininfo()["bestblockhash"] != tip:
+            raise TipChangedError("Chain tip changed during target review. Retry.")
+        report["provenance"]["target"] = target
     spend = report["spend"]
     if not (spend and spend["txid"] and initial["signatures"]["borrower"]):
         if close is not None:
@@ -1582,6 +1600,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Optional bounded recent block scan when txindex is unavailable (default: 0)",
     )
     parser.add_argument(
+        "--target",
+        choices=("hashstone",),
+        help="Require HashCover and check the node deployment layout at the observed tip",
+    )
+    parser.add_argument(
         "--require-terms",
         action="store_true",
         help="Require all eleven independent policy fields",
@@ -1625,6 +1648,7 @@ def main(argv: list[str] | None = None) -> int:
             rpc,
             args.frames,
             policy_path=args.policy,
+            target=args.target,
             require_terms=args.require_terms,
             require_backups=args.require_backups,
             exchange=args.exchange,

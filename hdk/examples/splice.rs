@@ -1,5 +1,7 @@
 //! Test coins only. Run with no arguments for an offline example. The regtest
 //! harness uses --node, supplying two outpoints after learning the wallet script.
+//! HashCover is the default. Use --typed only on legacy SHRINCSnet.
+mod common;
 use anyhow::{Context, Result, ensure};
 use bitcoin::{
     Amount, OutPoint, Psbt, ScriptBuf, TxOut, Txid, consensus::encode::serialize_hex, hashes::Hash,
@@ -193,12 +195,8 @@ fn receipt(pos: &Position, folder: &Path) -> Result<Receipt> {
 }
 
 fn main() -> Result<()> {
-    let args: Vec<_> = std::env::args().skip(1).collect();
-    let profile = if args.iter().any(|a| a == "--hashcover") {
-        Profile::HashCover
-    } else {
-        Profile::Typed
-    };
+    let mut args: Vec<_> = std::env::args().skip(1).collect();
+    let profile = common::take_profile(&mut args)?;
     let price = !args.iter().any(|a| a == "--enum");
     let node = args.iter().any(|a| a == "--node");
     let k = StatelessKey::fresh()?;

@@ -3,6 +3,7 @@
 import os
 import subprocess
 
+from node_rules import PROFILES, activation_args, check_node
 from test_framework.messages import CTransaction, from_hex
 from test_framework.test_framework import BitcoinTestFramework
 from test_framework.wallet import MiniWallet
@@ -13,9 +14,9 @@ class TaggedLeaves(BitcoinTestFramework):
         self.num_nodes = 1
         self.setup_clean_chain = True
         self.extra_args = [[
+            "-networkactive=0",
             "-acceptnonstdtxn=0",
-            "-testactivationheight=p2mr@1",
-            "-testactivationheight=hashcover@1",
+            *activation_args(),
         ]]
 
     def run_test(self):
@@ -23,6 +24,7 @@ class TaggedLeaves(BitcoinTestFramework):
         assert node.getblockchaininfo()["chain"] == "regtest"
         wallet = MiniWallet(node)
         self.generate(wallet, 111)
+        check_node(node)
 
         def mine(raw):
             result, = node.testmempoolaccept([raw])
@@ -32,7 +34,7 @@ class TaggedLeaves(BitcoinTestFramework):
             assert node.getrawtransaction(txid, False, block) == raw
             return txid
 
-        for profile in ["typed", "hash-cover"]:
+        for profile in PROFILES:
             for index, path in enumerate(["joint", "timeout", "unilateral"]):
                 coin = wallet.send_to(
                     from_node=node, scriptPubKey=wallet.get_output_script(), amount=110_000

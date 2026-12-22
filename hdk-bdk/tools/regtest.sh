@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Use only the independent, disposable SHRINCSnet runner in this repository.
+# Use only the independent, disposable experimental runner in this repository.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077

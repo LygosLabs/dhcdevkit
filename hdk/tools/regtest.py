@@ -1,4 +1,4 @@
-"""Mine new Rust HDK transactions on a disposable SHRINCSnet regtest only."""
+"""Mine new Rust HDK transactions on a disposable regtest only."""
 
 import json
 import os
@@ -9,6 +9,7 @@ from pathlib import Path
 
 import branches
 import wire
+from node_rules import CLI_PROFILES, PROFILES, activation_args, check_node
 from participants import Lab, coin, invoke, output, save
 from test_framework.messages import CTransaction, from_hex
 from test_framework.test_framework import BitcoinTestFramework
@@ -25,13 +26,17 @@ class LoanTests(BitcoinTestFramework):
         self.setup_clean_chain = True
         self.extra_args = [
             [
+                "-networkactive=0",
                 "-acceptnonstdtxn=0",
-                "-testactivationheight=p2mr@1",
-                "-testactivationheight=hashcover@1",
+                *activation_args(),
             ]
         ]
 
     def add_options(self, parser):
+        parser.add_argument(
+            "--p521-payout", action="store_true",
+            help="also spend a repayment via the Hashstone node's P-521 test wallet",
+        )
         parser.add_argument(
             "--branches",
             action="store_true",
@@ -110,9 +115,15 @@ class LoanTests(BitcoinTestFramework):
         assert self.node.getblockchaininfo()["chain"] == "regtest"
         self.wallet = MiniWallet(self.node)
         self.generate(self.wallet, 110)
+        check_node(self.node)
+        if self.options.p521_payout:
+            import p521_payout
+
+            with tempfile.TemporaryDirectory() as scratch:
+                p521_payout.exercise(self, Path(scratch))
         if self.options.branches:
             assert not self.options.matrix and self.options.renewals is None
-            for profile in ["typed", "hash-cover"]:
+            for profile in PROFILES:
                 with tempfile.TemporaryDirectory() as scratch:
                     self.offline_choices(Path(scratch), profile)
             return
@@ -139,10 +150,10 @@ class LoanTests(BitcoinTestFramework):
 
             renewals.exercise(self)
             return
-        for profile in ["typed", "hashcover"]:
+        for profile in CLI_PROFILES:
             for event in ["enum", "numeric"]:
                 self.market(binaries / "examples/splice", profile, event)
-        for profile in ["typed", "hash-cover"]:
+        for profile in PROFILES:
             with tempfile.TemporaryDirectory() as scratch:
                 self.offline_choices(Path(scratch), profile)
             with tempfile.TemporaryDirectory() as scratch:
@@ -154,13 +165,13 @@ class LoanTests(BitcoinTestFramework):
                 with tempfile.TemporaryDirectory() as scratch:
                     self.independent_parties(Path(scratch), profile, label)
         cases = [
-            ("typed", "stateful", "repay", []),
+            (CLI_PROFILES[0], "stateful", "repay", []),
             ("hashcover", "stateful", "liquidate-10", []),
-            ("typed", "mixed", "liquidate-02", ["--rollover"]),
+            (CLI_PROFILES[0], "mixed", "liquidate-02", ["--rollover"]),
             ("hashcover", "stateful", "liquidate-07-85", ["--lots", "--rollover"]),
-            ("typed", "stateful", "liquidate-09-100", ["--lots"]),
+            (CLI_PROFILES[0], "stateful", "liquidate-09-100", ["--lots"]),
             ("hashcover", "stateless", "cancel", []),
-            ("typed", "stateful", "timeout", []),
+            (CLI_PROFILES[0], "stateful", "timeout", []),
             ("hashcover", "stateful", "repay", ["--top-up"]),
         ]
         if os.getenv("HDK_SCALE") == "1":
@@ -169,7 +180,7 @@ class LoanTests(BitcoinTestFramework):
                 (62, "mixed"),
                 (35, "stateless"),
             ]:
-                for profile in ("typed", "hashcover"):
+                for profile in CLI_PROFILES:
                     cases.append(
                         (
                             profile,
@@ -218,9 +229,9 @@ class LoanTests(BitcoinTestFramework):
             with tempfile.TemporaryDirectory() as root:
                 self.exercise(Path(root), profile, mode, outcome, extra)
         self.log.info(
-            "Mined %d initial locks, two simple rolls, a fixed top-up, eighteen PSBT splices, four sponsor children, two mutual closes and %d pre-signed settlements.",
-            len(cases) + 16,
-            len(cases) + 14,
+            "Mined %d demo scenarios and %d profile suites (markets, splices, sponsored updates and mutual closes).",
+            len(cases),
+            len(PROFILES),
         )
 
     def identify(self, archive, funding, spend, successor=None):
@@ -677,8 +688,7 @@ class LoanTests(BitcoinTestFramework):
 
     def market_session(self, example, profile, event, folder):
         args = [example, "--node", "--save", folder]
-        if profile == "hashcover":
-            args.append("--hashcover")
+        args.append(f"--{profile}")
         if event == "enum":
             args.append("--enum")
         with subprocess.Popen(

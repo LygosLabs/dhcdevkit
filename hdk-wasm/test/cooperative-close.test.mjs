@@ -237,7 +237,7 @@ function mutateWitness(txBytes, mutateItems) {
  * binaries, matching `../hdk/tools/participants.py` and `../hdk/tools/regtest.py` (`mutual_close`).
  */
 async function createSyntheticLoan(workDir, { profile, mixed = false }) {
-  const rules = profile === "hash-cover" ? ["--hashcover"] : [];
+  const rules = profile === "hash-cover" ? ["--hashcover"] : ["--typed"];
   const oracleDir = join(workDir, "oracle");
   const oracleKey = JSON.parse(
     new TextDecoder().decode(runBin(oracleBin, ["init", oracleDir])),

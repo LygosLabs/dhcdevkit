@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 import wire
+from node_rules import LEGACY, PROFILES, activation_args, check_node
 from test_framework.messages import COIN, CTxOut, tx_from_hex
 from test_framework.test_framework import BitcoinTestFramework
 from test_framework.wallet import MiniWallet
@@ -24,8 +25,7 @@ class Migration(BitcoinTestFramework):
             [
                 "-networkactive=0",
                 "-acceptnonstdtxn=0",
-                "-testactivationheight=p2mr@1",
-                "-testactivationheight=hashcover@1",
+                *activation_args(),
             ]
         ]
 
@@ -36,6 +36,7 @@ class Migration(BitcoinTestFramework):
         wallet = MiniWallet(node)
         node.setmocktime(1799997000)
         self.generate(wallet, 111)
+        check_node(node)
         script = bytes.fromhex(subprocess.check_output([BIN, "script"], text=True))
         rows = []
         for branch in (
@@ -47,7 +48,7 @@ class Migration(BitcoinTestFramework):
             "dlc-refund",
             "dlc-after-release",
         ):
-            for profile in ("typed", "hash-cover"):
+            for profile in PROFILES:
                 for mode in ("single", "extra"):
                     with tempfile.TemporaryDirectory() as tmp:
                         row = self.scenario(
@@ -62,7 +63,7 @@ class Migration(BitcoinTestFramework):
                             row["txid"],
                         )
                         rows.append(row)
-        assert len(rows) == 28
+        assert len(rows) == 14 * len(PROFILES)
         (ROOT / "target/upgrade-results.json").write_text(
             json.dumps(rows, indent=2) + "\n"
         )
@@ -105,6 +106,7 @@ class Migration(BitcoinTestFramework):
                 [
                     "node",
                     VERIFIER,
+                    *([] if LEGACY else ["--target", "hashstone"]),
                     "--policy",
                     policy,
                     *args,

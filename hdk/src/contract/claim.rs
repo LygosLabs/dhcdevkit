@@ -91,6 +91,11 @@ impl VerifiedContract {
 }
 
 impl Claim {
+    /// Script profile authenticated by this claim's collateral proof.
+    pub fn profile(&self) -> Profile {
+        self.profile
+    }
+
     /// Experimental regtest HDKC v1. The transport uses a CompactSize
     /// vector of byte strings. It is not a transaction for broadcast.
     pub fn encode(&self) -> Vec<u8> {

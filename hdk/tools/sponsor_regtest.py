@@ -1,10 +1,11 @@
-"""Mine CPFP fee-sponsored HDK exits on a disposable SHRINCSnet regtest only."""
+"""Mine CPFP fee-sponsored HDK exits on a disposable regtest only."""
 
 import json
 import subprocess
 from decimal import Decimal
 from pathlib import Path
 
+from node_rules import CLI_PROFILES, LEGACY, activation_args, check_node
 from test_framework.authproxy import JSONRPCException
 from test_framework.messages import CTransaction, from_hex
 from test_framework.test_framework import BitcoinTestFramework
@@ -29,9 +30,9 @@ class SponsorTests(BitcoinTestFramework):
         self.setup_clean_chain = True
         self.extra_args = [
             [
+                "-networkactive=0",
                 "-acceptnonstdtxn=0",
-                "-testactivationheight=p2mr@1",
-                "-testactivationheight=hashcover@1",
+                *activation_args(),
                 f"-minrelaytxfee={MIN_RELAY_BTC_KVB}",
             ]
         ]
@@ -53,55 +54,31 @@ class SponsorTests(BitcoinTestFramework):
         assert self.node.getblockchaininfo()["chain"] == "regtest"
         self.wallet = MiniWallet(self.node)
         self.generate(self.wallet, 110)
+        check_node(self.node)
 
         results = []
 
-        # 1. Typed profile, 0-fee parent, non-dust 240-sat P2A, P2MR (Typed) sponsor.
-        r_typed_p2mr = self.run_package_case(
-            name="typed-p2mr-0fee",
-            extra_args=[
-                "--sponsor-kind",
-                "p2mr",
-                "--exit-fee",
-                "0",
-                "--anchor-sats",
-                "240",
-                "--target-kvb",
-                str(MIN_RELAY_KVB),
-            ],
-            expect_exact_zero_excess=True,
-            expect_parent_rejected_alone=True,
-        )
-        results.append(r_typed_p2mr)
+        weights = {}
+        for profile in CLI_PROFILES:
+            case = self.run_package_case(
+                name=f"{profile}-p2mr-0fee",
+                extra_args=[
+                    f"--{profile}", "--sponsor-kind", "p2mr", "--exit-fee", "0",
+                    "--anchor-sats", "240", "--target-kvb", str(MIN_RELAY_KVB),
+                ],
+                expect_exact_zero_excess=True,
+                expect_parent_rejected_alone=True,
+            )
+            results.append(case)
+            weights[profile] = case["metrics"]["child_weight"]
+        if LEGACY:
+            assert weights["typed"] == weights["hashcover"] + 1, weights
 
-        # 2. HashCover profile, 0-fee parent, non-dust 240-sat P2A, P2MR (HashCover) sponsor.
-        r_hc_p2mr = self.run_package_case(
-            name="hashcover-p2mr-0fee",
+        # 3. low-fee parent (500 sats < minrelaytxfee), 240-sat P2A, Taproot sponsor.
+        r_lowfee = self.run_package_case(
+            name=f"{CLI_PROFILES[0]}-p2tr-lowfee",
             extra_args=[
-                "--hashcover",
-                "--sponsor-kind",
-                "p2mr",
-                "--exit-fee",
-                "0",
-                "--anchor-sats",
-                "240",
-                "--target-kvb",
-                str(MIN_RELAY_KVB),
-            ],
-            expect_exact_zero_excess=True,
-            expect_parent_rejected_alone=True,
-        )
-        results.append(r_hc_p2mr)
-        # Verify exact 1-WU difference between Typed (51B leaf) and HashCover (50B leaf).
-        assert (
-            r_typed_p2mr["metrics"]["child_weight"]
-            == r_hc_p2mr["metrics"]["child_weight"] + 1
-        ), (r_typed_p2mr["metrics"], r_hc_p2mr["metrics"])
-
-        # 3. Typed profile, low-fee parent (500 sats < minrelaytxfee), 240-sat P2A, Taproot sponsor.
-        r_typed_p2tr = self.run_package_case(
-            name="typed-p2tr-lowfee",
-            extra_args=[
+                f"--{CLI_PROFILES[0]}",
                 "--sponsor-kind",
                 "p2tr",
                 "--exit-fee",
@@ -114,7 +91,7 @@ class SponsorTests(BitcoinTestFramework):
             expect_exact_zero_excess=True,
             expect_parent_rejected_alone=True,
         )
-        results.append(r_typed_p2tr)
+        results.append(r_lowfee)
 
         # 4. HashCover profile, 0-fee parent, 1-sat ephemeral-dust P2A, P2WPKH sponsor.
         r_hc_ephemeral = self.run_package_case(
@@ -146,10 +123,11 @@ class SponsorTests(BitcoinTestFramework):
         r_timeout = self.run_timeout_keyed_anchor_case()
         results.append(r_timeout)
 
-        # 8. Typed stateless parent (~3075 vB) + P2TR sponsor + exact DropDustToFee OP_RETURN sweep.
+        # 8. Stateless parent + P2TR sponsor + exact DropDustToFee OP_RETURN sweep.
         r_sweep = self.run_package_case(
-            name="typed-stateless-p2tr-sweep",
+            name=f"{CLI_PROFILES[0]}-stateless-p2tr-sweep",
             extra_args=[
+                f"--{CLI_PROFILES[0]}",
                 "--sponsor-kind",
                 "p2tr",
                 "--stateless-exit",
@@ -368,6 +346,7 @@ class SponsorTests(BitcoinTestFramework):
         # Parent pays 3,000 sats (~6.26 sat/vB > 5.123 sat/vB) so it enters mempool alone.
         data = self.drive_example(
             [
+                f"--{CLI_PROFILES[0]}",
                 "--sponsor-kind",
                 "p2tr",
                 "--exit-fee",
@@ -418,7 +397,7 @@ class SponsorTests(BitcoinTestFramework):
             bump_change,
         )
         self.log.info(
-            "typed-mempool-cpfp-rbf: parent %d vB (%d sat) bumped child %d -> %d sat (pkg %d sat @ 30 sat/vB)",
+            f"{CLI_PROFILES[0]}-mempool-cpfp-rbf: parent %d vB (%d sat) bumped child %d -> %d sat (pkg %d sat @ 30 sat/vB)",
             data["bump_metrics"]["parent_vsize"],
             data["bump_metrics"]["parent_fee_sats"],
             data["metrics"]["child_fee_sats"],
@@ -426,7 +405,7 @@ class SponsorTests(BitcoinTestFramework):
             data["bump_metrics"]["package_fee_sats"],
         )
         return {
-            "name": "typed-mempool-cpfp-rbf",
+            "name": f"{CLI_PROFILES[0]}-mempool-cpfp-rbf",
             "metrics": data["metrics"],
             "bump_metrics": data["bump_metrics"],
         }

@@ -8,6 +8,7 @@ from pathlib import Path
 from subprocess import PIPE, Popen, run
 from tempfile import TemporaryDirectory
 
+from node_rules import LEGACY, PROFILES, check_node
 from regtest import LoanTests
 from test_framework.messages import CTransaction, from_hex
 from test_framework.wallet import MiniWallet
@@ -48,6 +49,7 @@ class JointTests(LoanTests):
         assert self.node.getblockchaininfo()["chain"] == "regtest"
         self.wallet = MiniWallet(self.node)
         self.generate(self.wallet, 110)
+        check_node(self.node)
         self.ids = set()
         if self.options.sponsored:
             self.run_sponsored()
@@ -73,7 +75,7 @@ class JointTests(LoanTests):
                     "payout_txid",
                 ]
             )
-            for profile in ("typed", "hash-cover"):
+            for profile in PROFILES:
                 for action in ("renewal", "add", "add-long-wallet", "close"):
                     sizes = set()
                     for choice, label in enumerate(MODES):
@@ -98,9 +100,9 @@ class JointTests(LoanTests):
                         action,
                         list(sizes.pop()),
                     )
-        assert len(self.ids) == 104
+        assert len(self.ids) == 52 * len(PROFILES)
         self.log.info(
-            "40 distinct locks, 40 joint spends and 24 repayments confirmed, 200 joint candidates verified."
+            "Per profile: 20 locks, 20 joint spends and 12 repayments confirmed, 100 joint candidates verified."
         )
 
     def confirm(self, data):
@@ -314,7 +316,7 @@ class JointTests(LoanTests):
                     "repay_txid",
                 ]
             )
-            for profile in ("typed", "hash-cover"):
+            for profile in PROFILES:
                 for parent_mode in SPONSORED_PARENT_MODES:
                     for child_mode in SPONSORED_CHILD_MODES:
                         with TemporaryDirectory() as root:
@@ -324,7 +326,7 @@ class JointTests(LoanTests):
                         table.writerow(row)
                         file.flush()
                         records[(profile, parent_mode, child_mode)] = summary
-        for profile in ("typed", "hash-cover"):
+        for profile in PROFILES:
             ss_fu = records[(profile, "short-short", "first-use")]
             ss_st = records[(profile, "short-short", "stateless")]
             ll_fu = records[(profile, "stateless-stateless", "first-use")]
@@ -333,14 +335,15 @@ class JointTests(LoanTests):
             assert ll_st["parent_wu"] - ss_st["parent_wu"] == 2 * (5777 - 548)
             assert ss_st["child_wu"] - ss_fu["child_wu"] == 5777 - 548
             assert ll_st["child_wu"] - ll_fu["child_wu"] == 5777 - 548
-        for parent_mode in SPONSORED_PARENT_MODES:
-            for child_mode in ("first-use", "stateless"):
-                t_rec = records[("typed", parent_mode, child_mode)]
-                h_rec = records[("hash-cover", parent_mode, child_mode)]
-                assert t_rec["child_wu"] == h_rec["child_wu"] + 1
-        assert len(self.ids) == 48
+        if LEGACY:
+            for parent_mode in SPONSORED_PARENT_MODES:
+                for child_mode in ("first-use", "stateless"):
+                    t_rec = records[("typed", parent_mode, child_mode)]
+                    h_rec = records[("hash-cover", parent_mode, child_mode)]
+                    assert t_rec["child_wu"] == h_rec["child_wu"] + 1
+        assert len(self.ids) == 24 * len(PROFILES)
         self.log.info(
-            "12 sponsored anchored rollovers confirmed (48 distinct txs, 4 child-only RBFs with restored stateless sponsor, 12 successor repayments)."
+            "Per profile: 6 sponsored rollovers confirmed (24 transactions, 2 child-only RBFs, 6 repayments)."
         )
 
     def sponsored_trial(self, profile, parent_mode, child_mode, root):

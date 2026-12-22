@@ -6,11 +6,13 @@
 //! `Profile::HashCover`, verifying all 65,536 unsigned 16-bit prices across every
 //! 2-of-3 threshold vote pair (`{0,1}`, `{0,2}`, `{1,2}`) and threshold+extra
 //! (`{0,1,2}`), plus same-prefix, cross-prefix, boundary-straddling, collector,
-//! estimate, and negative checks.
+//! estimate, and negative checks. HDK_TARGET=hashstone restricts the sweep to HashCover.
 //!
 //! Pass `--node --profile typed|hashcover` for the isolated SHRINCSnet regtest
 //! harness (`tools/price_sweep.py`), or `--verify-mined` to independently restore
 //! an archived contract and identify a confirmed raw spending transaction.
+#[path = "../src/bin/common/mod.rs"]
+mod cli;
 use anyhow::{Context, Result, bail, ensure};
 use bitcoin::{
     Amount, OutPoint, ScriptBuf, Transaction, TxOut, Txid, Witness,
@@ -27,7 +29,7 @@ use hdk::{
     },
     numeric::{self, Band, Observation},
     oracle::Digest,
-    p2mr::{self, Profile},
+    p2mr::{self, Profile, Target},
     signing::{ExitSigner, Mode, StatelessKey},
     wire,
 };
@@ -398,7 +400,8 @@ fn verify_mined_from_stdin() -> Result<()> {
         offer_id,
         req.funding_outpoint,
         &collateral,
-    )?;
+    )?
+    .for_target(cli::target()?)?;
     let tx: Transaction = deserialize_hex(&req.mined_tx_hex).context("decode mined_tx_hex")?;
     let spend = ready.identify_spend(&tx, None)?;
     let raw = serialize(&tx);
@@ -1458,14 +1461,20 @@ fn main() -> Result<()> {
 
     let node_mode = args.iter().any(|a| a == "--node");
     let json_mode = args.iter().any(|a| a == "--json");
+    let target = cli::target()?;
     let profiles = if let Some(i) = args.iter().position(|a| a == "--profile") {
         let raw = args
             .get(i + 1)
             .context("expected typed, hashcover, or both after --profile")?;
         parse_profile(raw)?
+    } else if !node_mode && target == Target::Hashstone {
+        vec![Profile::HashCover]
     } else {
-        vec![Profile::Typed, Profile::HashCover]
+        parse_profile("both")?
     };
+    for &profile in &profiles {
+        target.check_profile(profile)?;
+    }
 
     if node_mode {
         ensure!(

@@ -9,7 +9,7 @@ use hdk::{
     wire,
 };
 fn main() -> Result<()> {
-    let profile = Profile::Typed;
+    let profile = Profile::HashCover;
     let payout = || -> Result<Vec<TxOut>> {
         let script_pubkey = p2mr::payout(
             profile,

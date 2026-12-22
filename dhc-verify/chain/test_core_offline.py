@@ -375,7 +375,7 @@ def _serve_fake_rpc(node: FakeReadOnlyNode, expected_cookie: str):
     )
 
     class Handler(http.server.BaseHTTPRequestHandler):
-        def log_message(self, format, *args):  # noqa: A002
+        def log_message(self, fmt, *args):
             return
 
         def do_POST(self):
@@ -771,6 +771,34 @@ class TestChainCheckCore(unittest.TestCase):
                     ]
                 )
             self.assertEqual(cm.exception.code, 2)
+
+    def test_hashstone_requires_compatible_contract_and_node(self):
+        folder = VERIFY_DIR / "walkthrough"
+        with self.assertRaises(cc.ChainCheckError):
+            cc.run_local_verifier(
+                [],
+                target="hashstone",
+                exchange=folder / "restart" / "complete.hdkx",
+                pins=folder / "restart" / "complete.pins.json",
+            )
+
+        class DeploymentNode(FakeReadOnlyNode):
+            def getdeploymentinfo(self, tip):
+                assert tip == self.getblockchaininfo()["bestblockhash"]
+                return {"deployments": self.deployments}
+
+        node = DeploymentNode()
+        node.deployments = {"p2mr": {"active": True}}
+        paths = [folder / "initial" / "archive.hdk"]
+        report = cc.inspect_local_contract(node, paths, target="hashstone")
+        self.assertEqual(report["provenance"]["target"], "hashstone")
+        for deployments in (
+            {"p2mr": {"active": False}},
+            {"p2mr": {"active": True}, "hashcover": {"active": True}},
+        ):
+            node.deployments = deployments
+            with self.assertRaisesRegex(cc.ChainCheckError, "deployment"):
+                cc.inspect_local_contract(node, paths, target="hashstone")
 
     def test_saved_exchange_and_strict_coverage(self):
         folder = VERIFY_DIR / "walkthrough" / "restart"

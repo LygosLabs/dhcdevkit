@@ -2,6 +2,8 @@
 //! ID. Test with synthetic coins in disposable, private Linux directories.
 #![forbid(unsafe_code)]
 mod close;
+#[path = "../common/mod.rs"]
+mod common;
 mod files;
 mod funding;
 mod sponsor;
@@ -14,6 +16,7 @@ use hdk::{
         external,
     },
     oracle::Digest,
+    p2mr::Target,
     signing::{ExitSigner, Mode},
     wire,
 };
@@ -26,7 +29,8 @@ use std::{
 #[derive(Parser)]
 #[command(
     version,
-    about = "Independent HDK process for disposable regtest loans. Test data only."
+    about = "Independent HDK process for disposable regtest loans. Test data only.",
+    after_help = "Set HDK_TARGET=hashstone to require HashCover. The default shrincsnet also accepts legacy Typed contracts."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -94,6 +98,7 @@ fn read_stdin<T: wire::Message>(input: &mut impl Read, approved: &Path) -> Resul
 }
 
 fn participate(
+    target: Target,
     dir: &Path,
     role: Role,
     count: usize,
@@ -115,6 +120,7 @@ fn participate(
 
     let mut input = io::stdin().lock();
     let (offer, id): (Offer, _) = read_stdin(&mut input, approved)?;
+    target.check_profile(offer.terms.profile)?;
     let accepted = match role {
         Role::Lender => None,
         Role::Borrower => Some(wire::read::<Accept>(&mut input, id)?),
@@ -160,8 +166,9 @@ fn local(dir: &Path) -> Result<(Role, Offer, Digest)> {
     Ok((role, offer, id))
 }
 
-fn resend(dir: &Path) -> Result<Vec<u8>> {
+fn resend(target: Target, dir: &Path) -> Result<Vec<u8>> {
     let (role, offer, id) = local(dir)?;
+    target.check_profile(offer.terms.profile)?;
     let acceptance = files::bytes(&dir.join("accept.hdk"))?;
     let a: Accept = wire::decode(&acceptance, id)?;
     match role {
@@ -178,7 +185,7 @@ fn resend(dir: &Path) -> Result<Vec<u8>> {
     }
 }
 
-fn review_local(dir: &Path, frame: &[u8]) -> Result<(Role, VerifiedContract)> {
+fn review_local(target: Target, dir: &Path, frame: &[u8]) -> Result<(Role, VerifiedContract)> {
     let (role, _, id) = local(dir)?;
     let a: Archive = wire::decode(frame, id)?;
     ensure!(
@@ -191,16 +198,19 @@ fn review_local(dir: &Path, frame: &[u8]) -> Result<(Role, VerifiedContract)> {
             "archive uses another borrower reply"
         );
     }
-    Ok((role, contract::verify_signed_contract(a, id)?))
+    Ok((
+        role,
+        contract::verify_signed_contract(a, id)?.for_target(target)?,
+    ))
 }
 
-fn confirm(dir: &Path, frame: Option<Vec<u8>>) -> Result<Vec<u8>> {
+fn confirm(target: Target, dir: &Path, frame: Option<Vec<u8>>) -> Result<Vec<u8>> {
     let lock = File::open(dir)?;
     lock.lock()?;
     let archive_path = dir.join("archive.hdk");
     let ack_path = dir.join("ack.hdk");
     if let Some(frame) = frame {
-        let (role, ready) = review_local(dir, &frame)?;
+        let (role, ready) = review_local(target, dir, &frame)?;
         files::publish(dir, "archive.hdk", &frame)?;
         if !ack_path.try_exists()? {
             let reread = files::bytes(&archive_path)?;
@@ -208,7 +218,7 @@ fn confirm(dir: &Path, frame: Option<Vec<u8>>) -> Result<Vec<u8>> {
             files::publish(dir, "ack.hdk", &wire::encode(&ack)?)?;
         }
     }
-    let (role, ready) = review_local(dir, &files::bytes(&archive_path)?)?;
+    let (role, ready) = review_local(target, dir, &files::bytes(&archive_path)?)?;
     let raw = files::bytes(&ack_path)?;
     let ack: BackupAck = wire::decode(&raw, ready.archive().offer.id()?)?;
     ensure!(ack.role == role, "wrong local acknowledgment");
@@ -218,7 +228,9 @@ fn confirm(dir: &Path, frame: Option<Vec<u8>>) -> Result<Vec<u8>> {
 }
 
 fn main() -> Result<()> {
-    let result = match Cli::parse().action {
+    let action = Cli::parse().action;
+    let target = common::target()?;
+    let result = match action {
         Action::Participate {
             dir,
             role,
@@ -227,6 +239,7 @@ fn main() -> Result<()> {
             stateless,
             workers,
         } => participate(
+            target,
             &dir,
             role.into(),
             count,
@@ -238,12 +251,12 @@ fn main() -> Result<()> {
             },
             workers,
         )?,
-        Action::Resend { dir } => resend(&dir)?,
-        Action::Backup { dir } => confirm(&dir, Some(files::bounded(io::stdin().lock())?))?,
-        Action::Confirm { dir } => confirm(&dir, None)?,
-        Action::Sponsor(job) => job.execute()?,
-        Action::Funding(action) => action.execute()?,
-        Action::Close(action) => action.execute()?,
+        Action::Resend { dir } => resend(target, &dir)?,
+        Action::Backup { dir } => confirm(target, &dir, Some(files::bounded(io::stdin().lock())?))?,
+        Action::Confirm { dir } => confirm(target, &dir, None)?,
+        Action::Sponsor(job) => job.execute(target)?,
+        Action::Funding(action) => action.execute(target)?,
+        Action::Close(action) => action.execute(target)?,
     };
     io::stdout().lock().write_all(&result)?;
     Ok(())

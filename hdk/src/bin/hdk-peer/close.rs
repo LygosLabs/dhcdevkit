@@ -3,7 +3,7 @@ use crate::{files, review_local};
 use anyhow::{Result, ensure};
 use bitcoin::{TxOut, Txid, consensus::encode::serialize_hex};
 use clap::Subcommand;
-use hdk::signing::Signature;
+use hdk::{p2mr::Target, signing::Signature};
 use serde::Deserialize;
 use std::path::PathBuf;
 
@@ -38,13 +38,13 @@ pub enum Action {
 }
 
 impl Action {
-    pub fn execute(self) -> Result<Vec<u8>> {
+    pub fn execute(self, target: Target) -> Result<Vec<u8>> {
         let (dir, terms) = match &self {
             Self::Draft { dir, terms }
             | Self::Sign { dir, terms, .. }
             | Self::Finalize { dir, terms, .. } => (dir, terms),
         };
-        let (role, loan) = review_local(dir, &files::bytes(&dir.join("archive.hdk"))?)?;
+        let (role, loan) = review_local(target, dir, &files::bytes(&dir.join("archive.hdk"))?)?;
         let terms: Terms = serde_json::from_slice(&files::bytes(terms)?)?;
         let close = loan.cooperative_close(terms.outputs, terms.fee_sats)?;
         match &self {

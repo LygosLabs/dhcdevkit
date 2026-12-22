@@ -20,7 +20,7 @@ use hdk::{
 };
 
 fn main() -> Result<()> {
-    let profile = Profile::Typed;
+    let profile = Profile::HashCover;
 
     // Build a synthetic wallet coin and contract terms (test-only, keys discarded).
     let wallet_primary = StatelessKey::fresh()?;

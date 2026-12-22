@@ -35,7 +35,7 @@ The test paid the same fee at every size. A smaller witness saves sats only when
 Use the sibling `../hdk` (`0.2.0-alpha.3` with `first-use`) and built `../hdk-wasm`, the separately built [SHRINCSnet node](../hdk/REGTEST.md), Node.js 22 or later and a Rust toolchain with the locked dependencies cached. Run from this folder. The report path must be new.
 
 ~~~sh
-export NODESRC=/absolute/path/to/built/shrincsnet
+export HDK_TARGET=shrincsnet NODESRC=/absolute/path/to/built/shrincsnet
 cargo fetch --locked
 bash run.sh --report="$PWD/results.csv"
 ~~~

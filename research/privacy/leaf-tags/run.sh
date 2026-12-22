@@ -15,8 +15,8 @@ cargo build --manifest-path "$stage/Cargo.toml" --release --offline --locked \
     --no-default-features --example leaf_tags
 export LEAF_TAGS="$CARGO_TARGET_DIR/release/examples/leaf_tags"
 if [[ ${1:-} == --regtest ]]; then
-    src=$(realpath "${NODESRC:?Set NODESRC to a built SHRINCSnet 52785a9 tree}")
-    PYTHONPATH="$src/test/functional" python3 -B regtest.py \
+    src=$(realpath "${NODESRC:?Set NODESRC to a built experimental tree}")
+    PYTHONPATH="$src/test/functional:$PWD/../../../hdk/tools" python3 -B regtest.py \
         --configfile="$src/build/test/config.ini" --portseed=3728
 else
     for profile in typed hash-cover; do

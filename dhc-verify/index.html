@@ -14,7 +14,7 @@
     <header>
       <div class="wrap bar">
         <strong><span class="mark" aria-hidden="true">#</span> DHC Verify</strong
-        ><span class="network">SHRINCSnet &nbsp; / &nbsp; REGTEST</span>
+        ><span class="network">HDK v1 &nbsp; / &nbsp; REGTEST</span>
       </div>
     </header>
     <main class="wrap">
@@ -59,6 +59,16 @@
           <p class="hint">
             Use a trusted oracle directory and your own agreed loan records. Copying values from
             this contract cannot establish trust.
+          </p>
+          <label for="target">Compatibility target <small>Optional</small></label>
+          <select id="target">
+            <option value="">Default (all HDK v1 profiles)</option>
+            <option value="hashstone">Hashstone (HashCover / 0xc0 only)</option>
+          </select>
+          <p class="hint">
+            Select Hashstone to reject Typed (0xc2) contracts, predecessors and wallet paths.
+            A P2MR address hides the scripts behind it. Check payout, change and backup scripts
+            separately with the wallet.
           </p>
           <label for="announcements"
             >Signed oracle announcements <small>Optional JSON</small></label

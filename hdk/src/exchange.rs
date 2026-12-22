@@ -17,6 +17,7 @@ use crate::{
         external,
     },
     oracle::Digest,
+    p2mr::Target,
     signing::StatelessRequest,
     wire,
 };
@@ -111,6 +112,7 @@ enum Contract {
 
 /// One participant's view of one immutable proposal. No signing keys.
 pub struct Exchange {
+    target: Target,
     role: Role,
     party: PartyKeys,
     approved: Option<Digest>,
@@ -131,6 +133,7 @@ impl Exchange {
         ensure!(local == party, "offer differs from local party keys");
         offer.validate()?;
         Ok(Self {
+            target: Target::Shrincsnet,
             role,
             party,
             approved: None,
@@ -141,6 +144,18 @@ impl Exchange {
             borrower_ack: None,
             lender_ack: None,
         })
+    }
+
+    /// Apply a local deployment restriction before approval or when resuming a
+    /// saved exchange. This setting travels neither in the transcript nor in
+    /// its pins. Apply it on every restore before issuing replies or funding.
+    pub fn for_target(mut self, target: Target) -> Result<Self> {
+        match &mut self.contract {
+            Contract::Pending { offer, .. } => target.check_profile(offer.terms.profile)?,
+            Contract::Signed(ready) => ready.set_target(target)?,
+        }
+        self.target = target;
+        Ok(self)
     }
 
     /// Role selected locally at observation.
@@ -250,7 +265,8 @@ impl Exchange {
                     accept: accept.clone(),
                     sign,
                 };
-                let ready = contract::verify_signed_contract(archive, id)?;
+                let ready =
+                    contract::verify_signed_contract(archive, id)?.for_target(self.target)?;
                 // The three individual frames can fit while their archive cannot.
                 wire::encode(ready.archive())?;
                 self.contract = Contract::Signed(Box::new(ready));

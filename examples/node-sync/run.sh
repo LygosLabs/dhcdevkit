@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the live BDK + hdk-bdk RPC sync example against one disposable local SHRINCSnet regtest node.
+# Run the live BDK + hdk-bdk RPC sync example against one disposable local experimental regtest node.
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
 umask 077
@@ -8,10 +8,10 @@ export CARGO_BUILD_JOBS=2
 export CARGO_NET_OFFLINE=true
 export CARGO_TARGET_DIR="$PWD/target"
 
-nodesrc=$(realpath "${NODESRC:-../../hdk/.lab/shrincsnet}")
+nodesrc=$(realpath "${NODESRC:-../../hdk/.lab/${HDK_TARGET-hashstone}}")
 bitcoind_bin="$nodesrc/build/bin/bitcoind"
 if [[ ! -x "$bitcoind_bin" ]]; then
-  echo "error: SHRINCSnet bitcoind binary not found; set NODESRC to a built checkout" >&2
+  echo "error: experimental bitcoind binary not found; set NODESRC to a built checkout" >&2
   exit 1
 fi
 
@@ -43,6 +43,8 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 mkdir -p "$work/datadir" "$work/state"
+python3 -B ../../hdk/tools/node_rules.py >"$work/activation"
+mapfile -t activation <"$work/activation"
 
 cargo build --offline --locked
 
@@ -56,8 +58,7 @@ cargo build --offline --locked
   -dnsseed=0 \
   -discover=0 \
   -acceptnonstdtxn=0 \
-  -testactivationheight=p2mr@1 \
-  -testactivationheight=hashcover@1 \
+  "${activation[@]}" \
   -rpcbind=127.0.0.1 \
   -rpcallowip=127.0.0.1 \
   -rpcport="$rpc_port" \
@@ -72,7 +73,7 @@ for _ in $(seq 1 100); do
     echo "error: bitcoind exited before becoming ready" >&2
     exit 1
   fi
-  if [[ -s "$cookie_file" ]] && (exec 3<>"/dev/tcp/127.0.0.1/$rpc_port") 2>/dev/null; then
+  if [[ -s "$cookie_file" ]] && grep -q 'Done loading' "$work/datadir/regtest/debug.log" 2>/dev/null; then
     ready=1
     break
   fi

@@ -6,7 +6,9 @@ Both experimental profiles confirmed the same numeric payout on two competing br
 
 ## Reproduce
 
-From this directory, run `./run.sh`. The [script](run.sh) defaults to the built SHRINCSnet tree at `../../hdk/.lab/shrincsnet` relative to this directory. Override `NODESRC` for a different local checkout. It builds the driver and observer offline with two Cargo jobs, uses the sibling SDK's [observer client](../../hdk/tools/participants.py), compares both reports with the saved JSON and removes the temporary chain, archives and snapshots.
+From this directory, run `./run.sh`. The [script](run.sh) defaults to the built Hashstone tree at `../../hdk/.lab/hashstone` relative to this directory. Override `NODESRC` for a different local checkout. It builds the driver and observer offline with two Cargo jobs, uses the sibling SDK's [observer client](../../hdk/tools/participants.py), compares both reports with the saved JSON and removes the temporary chain, archives and snapshots.
+
+Hashstone checks the HashCover rows of both saved reports. Use `HDK_TARGET=shrincsnet` and the [historical node](../../hdk/REGTEST.md) to check both profiles.
 
 The runner uses port seed 3876, a single disposable node with networking disabled, standard transactions required, and P2MR and HashCover active at height one. It uses synthetic fixtures and no development stack or external funds.
 

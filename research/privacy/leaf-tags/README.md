@@ -6,7 +6,8 @@ Run from this directory with stable Rust, Bash, GNU patch and the dependencies f
 
 ```sh
 ./run.sh
-# Optional, with NODESRC set to the built SHRINCSnet tree
+# Optional, with NODESRC set to the matching node tree. Hashstone runs HashCover only.
+# Set HDK_TARGET=shrincsnet to reproduce the two-profile run.
 ./run.sh --regtest
 ```
 

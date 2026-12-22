@@ -5,7 +5,7 @@ use bitcoin::{Psbt, consensus::encode::serialize_hex};
 use clap::{Args, Subcommand};
 use hdk::{
     contract::{self, VerifiedContract, delivery::BackupAck},
-    p2mr::{self, Profile},
+    p2mr::{self, Profile, Target},
     signing::{Key, StatelessKey},
     wire,
 };
@@ -28,10 +28,10 @@ pub struct Handoff {
 }
 
 impl Handoff {
-    fn verified(self) -> Result<(VerifiedContract, Psbt)> {
+    fn verified(self, target: Target) -> Result<(VerifiedContract, Psbt)> {
         let id = files::id(&self.approved)?;
         let archive = wire::decode(&files::bytes(&self.archive)?, id)?;
-        let ready = contract::verify_signed_contract(archive, id)?;
+        let ready = contract::verify_signed_contract(archive, id)?.for_target(target)?;
         let ack =
             |i: usize| -> Result<BackupAck> { wire::decode(&files::bytes(&self.acks[i])?, id) };
         let p = ready.funding_after_backups(&ack(0)?, &ack(1)?)?;
@@ -44,8 +44,12 @@ pub enum Action {
     /// Generate a test wallet and print its HDK payout script as hex.
     WalletInit {
         dir: PathBuf,
+        /// Use HashCover (default).
         #[arg(long)]
         hashcover: bool,
+        /// Use Typed for legacy SHRINCSnet tests only.
+        #[arg(long, conflicts_with = "hashcover")]
+        typed: bool,
     },
     /// Emit the unsigned BIP174 PSBT after checking both acknowledgments.
     Request {
@@ -79,14 +83,15 @@ pub enum Action {
     },
 }
 
-fn wallet_init(dir: &Path, hashcover: bool) -> Result<Vec<u8>> {
+fn wallet_init(target: Target, dir: &Path, typed: bool) -> Result<Vec<u8>> {
+    let profile = if typed {
+        Profile::Typed
+    } else {
+        Profile::HashCover
+    };
+    target.check_profile(profile)?;
     files::fresh(dir)?;
     let primary = files::create_key(dir)?;
-    let profile = if hashcover {
-        Profile::HashCover
-    } else {
-        Profile::Typed
-    };
     // The alternate key is deliberately discarded in this disposable fixture.
     let backup = StatelessKey::fresh()?.public_key();
     let script = p2mr::payout(profile, primary.public_key(), backup)?;
@@ -94,31 +99,34 @@ fn wallet_init(dir: &Path, hashcover: bool) -> Result<Vec<u8>> {
     Ok(hex::encode(script.as_bytes()).into_bytes())
 }
 
-pub fn wallet_info(dir: &Path) -> Result<(Profile, Key)> {
-    Ok(serde_json::from_slice(&files::bytes(
-        &dir.join("wallet.json"),
-    )?)?)
+pub fn wallet_info(target: Target, dir: &Path) -> Result<(Profile, Key)> {
+    let (profile, backup) = serde_json::from_slice(&files::bytes(&dir.join("wallet.json"))?)?;
+    target.check_profile(profile)?;
+    Ok((profile, backup))
 }
 
 impl Action {
-    pub fn execute(self) -> Result<Vec<u8>> {
+    pub fn execute(self, target: Target) -> Result<Vec<u8>> {
         match self {
-            Self::WalletInit { dir, hashcover } => wallet_init(&dir, hashcover),
-            Self::Request { handoff } => Ok(handoff.verified()?.1.serialize()),
+            Self::WalletInit { dir, typed, .. } => wallet_init(target, &dir, typed),
+            Self::Request { handoff } => Ok(handoff.verified(target)?.1.serialize()),
             Self::WalletSign {
                 dir,
                 index,
                 handoff,
             } => {
-                let (next, mut p) = handoff.verified()?;
-                let (profile, other) = wallet_info(&dir)?;
+                let (next, mut p) = handoff.verified(target)?;
+                let (profile, other) = wallet_info(target, &dir)?;
                 next.sign_payout_input(&mut p, index, profile, &files::key(&dir)?, other)?;
                 Ok(p.serialize())
             }
             Self::Splice { previous, handoff } => {
-                let (next, mut p) = handoff.verified()?;
-                let (_, prior) =
-                    crate::review_local(&previous, &files::bytes(&previous.join("archive.hdk"))?)?;
+                let (next, mut p) = handoff.verified(target)?;
+                let (_, prior) = crate::review_local(
+                    target,
+                    &previous,
+                    &files::bytes(&previous.join("archive.hdk"))?,
+                )?;
                 next.sign_splice_input(&mut p, &prior, &files::key(&previous)?)?;
                 Ok(p.serialize())
             }
@@ -127,7 +135,7 @@ impl Action {
                 previous,
                 partial,
             } => {
-                let (next, mut p) = handoff.verified()?;
+                let (next, mut p) = handoff.verified(target)?;
                 for path in partial {
                     let signed =
                         hdk::contract::funding::decode_funding_psbt(&files::bytes(&path)?)?;

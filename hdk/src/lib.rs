@@ -1,4 +1,5 @@
-//! Discreet Hash Contracts on the pinned SHRINCSnet regtest rules.
+//! Discreet Hash Contracts on Hashstone and historical SHRINCSnet regtest rules.
+//! Select [p2mr::Target] locally before approving a contract or using a wallet.
 //!
 //! Use [contract] for the offer, acceptance and signature exchange. Applications
 //! select outcomes and authenticate oracle keys. The library builds the exact
