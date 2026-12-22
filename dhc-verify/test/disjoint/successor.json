@@ -1,0 +1,140 @@
+{
+  "oracleKeys": [
+    "87759a62180ccd6f18451f7c8bfe9dee1d9eb3784682560ca5c9bc472fb638d15d7cbb31c6ce386e2be749466863b39f"
+  ],
+  "threshold": 1,
+  "eventId": "30c563322bd1aaf073aa9e41f30bcaf4af2bd4ca48f9dfd3c7d48ea18c876f2a",
+  "lockedSats": "120010000",
+  "exitFeeSats": "10000",
+  "offerId": "500cb8c374bbecc8d7cd19a200f7574d502b9527f40cde3cfdb241ceea0a4581",
+  "profile": "typed",
+  "bits": null,
+  "parties": {
+    "borrower": {
+      "exits": "490779f0e1de868665694a1129679e353229e95bc4d5b38619fbddeb2283d3707040da3a318c455a1ee91c6c0974dbe6",
+      "joint": "67e4e56341a657a03a6f88e7739401f77c2b63afacb8666457af5c1eaed79824ef14f3d6d3c564d60d68ee4af4ee6e21"
+    },
+    "lender": {
+      "exits": "41d27d446e61576930bcb6d532db0dddaa9d19783b5d4e85e5133ebacdaa8dc50e675e061eac72bf3805bcab09c6a7f5",
+      "joint": "a7481f314197163e629d360dc45b9ae7ad8658af38387c47dee507072c492b960c72697c60dfa633b425d9bf23dc6b07"
+    }
+  },
+  "funding": {
+    "inputs": [
+      {
+        "outpoint": "1a268778d6e4321e2ebc4d2457107e06e016f1f781b3d226dbd9e65bbc322784:0",
+        "sats": "100010000",
+        "script": "5220f73ffa1b8c454e3985239b90779ce24926b859ea0d6826e4a17bd4e5e2754f91"
+      },
+      {
+        "outpoint": "7b53c3ae1784e334afb095610d59d619aa2958d533863289c8da31799dbc996f:1",
+        "sats": "20010000",
+        "script": "52208baf6b6d421d7fe46aa8c24612ae2f1820c6f0b8c6d52498906ea970049744f0"
+      }
+    ],
+    "change": [],
+    "feeSats": "10000"
+  },
+  "exits": [
+    {
+      "kind": "outcome",
+      "label": "new/buyer-1",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "120000000",
+          "script": "5220faa8f82d8f2bca27a00399407a9c70c5ed395437547631e93d2327cb2f5b19e5"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "new/buyer-2",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "120000000",
+          "script": "5220599585f692713744b955f717da23beed5d1622442d410685294c441b28670bef"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "new/buyer-3",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "120000000",
+          "script": "52201c75aca51d7ec3b6718447521535ff1fc125d02164203344e22bad958a74075d"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "new/released",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "120000000",
+          "script": "5220023e88d184057da3f54385bf8da17c9ea8d34b44ee68a1031fa1bcd34b8b1848"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "old/buyer-0",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "100000000",
+          "script": "5220d05efdd772be994c0d0472e28ef61a7c59d973f9eda3a2b13bfacb3c848885c0"
+        },
+        {
+          "sats": "20000000",
+          "script": "5220023e88d184057da3f54385bf8da17c9ea8d34b44ee68a1031fa1bcd34b8b1848"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "old/buyer-1",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "100000000",
+          "script": "5220faa8f82d8f2bca27a00399407a9c70c5ed395437547631e93d2327cb2f5b19e5"
+        },
+        {
+          "sats": "20000000",
+          "script": "5220023e88d184057da3f54385bf8da17c9ea8d34b44ee68a1031fa1bcd34b8b1848"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "old/buyer-2",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "100000000",
+          "script": "5220599585f692713744b955f717da23beed5d1622442d410685294c441b28670bef"
+        },
+        {
+          "sats": "20000000",
+          "script": "5220023e88d184057da3f54385bf8da17c9ea8d34b44ee68a1031fa1bcd34b8b1848"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "old/released",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "120000000",
+          "script": "5220023e88d184057da3f54385bf8da17c9ea8d34b44ee68a1031fa1bcd34b8b1848"
+        }
+      ]
+    }
+  ]
+}

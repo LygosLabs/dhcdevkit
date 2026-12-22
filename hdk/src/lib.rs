@@ -30,6 +30,7 @@ pub use bitcoin;
 pub mod bands;
 pub mod contract;
 pub mod exchange;
+pub mod ladder;
 pub mod numeric;
 pub mod oracle;
 pub mod p2mr;

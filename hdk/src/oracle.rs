@@ -7,7 +7,7 @@
 use crate::signing::{Key, Signature, StatelessKey, StatelessRequest};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fmt::Write as _,
     fs::{self, File},
     io::{ErrorKind, Write as _},
@@ -44,6 +44,21 @@ pub fn opening(key: &Digest, event_id: &Digest, outcome: &str) -> Digest {
 /// The announced hash of the 32 opening bytes.
 pub fn commitment(opening: &Digest) -> Digest {
     Sha256::digest(opening).into()
+}
+
+// An empty stack item represents a missing vote. Reusing any other hash
+// would let one opening exercise two choices, even across different menus.
+pub(crate) fn check_commitments<'a>(
+    menus: impl IntoIterator<Item = &'a Announcement>,
+) -> Result<()> {
+    let mut seen = BTreeSet::from([Digest::from(Sha256::digest([]))]);
+    for menu in menus {
+        ensure!(
+            menu.commitments.values().all(|h| seen.insert(*h)),
+            "duplicate or empty opening commitment"
+        );
+    }
+    Ok(())
 }
 
 /// Validate every announced commitment and persist the choice before release.

@@ -22,6 +22,8 @@ The offer ID is the existing `Offer::id()`. Hash the ASCII domain, one zero byte
 sha256(b"hdk/regtest/offer/v1\0" + canonical_offer_bytes).digest()
 ```
 
+For a [two-event successor](DISJOINT.md) only, replace the ASCII domain with `hdk/regtest/offer/disjoint/v1`, keeping the zero byte. An ordinary decoder without predecessor support must reject this offer. The separate [ladder archive](LADDER.md#archive-and-trust-boundaries) has its own encoding outside the HDK frame format.
+
 For an Offer, recompute the ID and compare it with the header. For Accept, Sign and BackupAck, the body reference must match the header. For an Archive, recompute the ID from the nested offer and require the header and both nested references to match it. All messages after initial proposal must also match the ID independently approved by the recipient.
 
 ## Canonical payloads
@@ -30,7 +32,8 @@ Use the following fields in the order listed. Every field is required except one
 
 | Object | Ordered fields and types |
 | --- | --- |
-| Offer | `terms` Terms, `borrower` PartyKeys, `lender` PartyKeys, `announcement` Announcement, `policy?` Policy, `funding?` Funding, `timestamps?` Timestamps, `dlc?` DlcSource |
+| Offer | `parent?` Parent, `terms` Terms, `borrower` PartyKeys, `lender` PartyKeys, `announcement` Announcement, `policy?` Policy, `funding?` Funding, `timestamps?` Timestamps, `dlc?` DlcSource |
+| Parent | `id` Digest of the approved predecessor, `event` Digest, `announcement` Announcement |
 | Timestamps | `outcome_time` u32, `refund_time` u32, `refund_outputs` Output array |
 | DlcSource | `contract_id` 32-byte hex in DDK byte order, `keys` array of two distinct compressed 33-byte hex funding keys in ascending byte order |
 | Terms | `profile` Profile, `event_id` Digest, `oracle` Key, `source` Outpoint, `reserve?` Reserve, `locked_sats` u64, `exit_fee_sats` u64, `outcomes` label map of Output arrays, `timeout` Timeout or null |

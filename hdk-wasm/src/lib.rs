@@ -13,6 +13,8 @@
 //! signatures, timelock maturity, relay fee policy, key authentication, or
 //! remote backup durability.
 
+mod positions;
+
 use anyhow::Error as AnyhowError;
 use hdk::{
     bitcoin::{

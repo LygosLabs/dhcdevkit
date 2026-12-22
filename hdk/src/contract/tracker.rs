@@ -14,7 +14,7 @@
 //! [`crate::contract::tracker::ContractUtxoTracker::mempool_txids`], then feeds blocks, rollbacks,
 //! and mempool updates back into the tracker.
 
-use crate::{contract::VerifiedContract, oracle::Digest};
+use crate::{contract::VerifiedContract, ladder::VerifiedLadder, oracle::Digest};
 use anyhow::{Context, Result, ensure};
 use bitcoin::{
     Amount, Block, BlockHash, OutPoint, ScriptBuf, Transaction, TxOut, Txid, hashes::Hash,
@@ -33,7 +33,7 @@ pub const SNAPSHOT_VERSION_V1: u32 = 1;
 /// Current serialization schema version for [`TrackerSnapshot`].
 pub const SNAPSHOT_VERSION: u32 = 2;
 
-/// Unique identifier of a verified HDK contract (`Offer::id()`).
+/// Offer ID for a contract or a domain-separated outpoint digest for a ladder coin.
 pub type ContractId = Digest;
 
 /// Block height and header hash identifying a point in the active chain.
@@ -86,16 +86,16 @@ impl BlockRecord {
     }
 }
 
-/// Immutable registration descriptor for a verified [`VerifiedContract`] contract.
+/// Immutable registration descriptor for a verified contract or ladder output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TrackedContract {
-    /// Verified offer identifier (`Offer::id()`).
+    /// Identifier for this watched output.
     #[serde(with = "hex::serde")]
     pub contract_id: ContractId,
-    /// Expected deterministic funding outpoint (`VerifiedContract::outpoint()`).
+    /// Expected deterministic funding outpoint.
     pub outpoint: OutPoint,
-    /// Expected deterministic funding output (`VerifiedContract::funding().output[0]`).
+    /// Expected deterministic funding output.
     pub txout: TxOut,
 }
 
@@ -115,13 +115,11 @@ impl TrackedContract {
             .get(vout)
             .context("funding transaction missing expected output")?
             .clone();
-        let record = Self {
+        Ok(Self {
             contract_id,
             outpoint,
             txout,
-        };
-        record.validate()?;
-        Ok(record)
+        })
     }
 
     fn validate(&self) -> Result<()> {
@@ -453,28 +451,63 @@ impl ContractUtxoTracker {
     /// example, a rollover that spent a previously tracked predecessor and
     /// funded this successor) are immediately re-indexed.
     pub fn register(&mut self, contract: &VerifiedContract) -> Result<bool> {
-        let record = TrackedContract::from_ready(contract)?;
-        self.register_record(record)
+        self.register_records([TrackedContract::from_ready(contract)?])
     }
 
-    fn register_record(&mut self, record: TrackedContract) -> Result<bool> {
-        record.validate()?;
-        if let Some(existing) = self.contracts.get(&record.contract_id) {
-            ensure!(
-                existing == &record,
-                "contract {} is already registered with a different expected output",
-                hex::encode(record.contract_id)
-            );
-            return Ok(false);
+    /// Atomically watch the initial collateral, all possible successor balances
+    /// and every sold lot, including lots that can outlive the loan. Each coin
+    /// has its own ID so a single split can fund two tracked outputs.
+    pub fn register_ladder(&mut self, ladder: &VerifiedLadder) -> Result<bool> {
+        use sha2::{Digest as _, Sha256};
+        let coin = |outpoint, txout: &TxOut| TrackedContract {
+            contract_id: Sha256::new()
+                .chain_update(b"HDK/ladder/coin/v1")
+                .chain_update(bitcoin::consensus::serialize(&outpoint))
+                .finalize()
+                .into(),
+            outpoint,
+            txout: txout.clone(),
+        };
+        let mut records = vec![coin(ladder.funding(), ladder.funding_output())];
+        for step in 0..ladder.stages() {
+            let split = ladder.split_template(step)?;
+            let txid = split.compute_txid();
+            for (vout, output) in split.output.iter().enumerate() {
+                records.push(coin(OutPoint::new(txid, vout.try_into()?), output));
+            }
         }
-        ensure!(
-            !self.outpoint_index.contains_key(&record.outpoint),
-            "outpoint {} is already registered under another contract",
-            record.outpoint
-        );
+        self.register_records(records)
+    }
 
-        let mut staged = self.clone();
-        staged.insert_contract_unchecked(record);
+    fn register_records(
+        &mut self,
+        records: impl IntoIterator<Item = TrackedContract>,
+    ) -> Result<bool> {
+        let mut staged = None;
+        for record in records {
+            record.validate()?;
+            let current = staged.as_ref().unwrap_or(self);
+            if let Some(existing) = current.contracts.get(&record.contract_id) {
+                ensure!(
+                    existing == &record,
+                    "contract {} is already registered with a different expected output",
+                    hex::encode(record.contract_id)
+                );
+                continue;
+            }
+            ensure!(
+                !current.outpoint_index.contains_key(&record.outpoint),
+                "outpoint {} is already registered under another contract",
+                record.outpoint
+            );
+
+            staged
+                .get_or_insert_with(|| self.clone())
+                .insert_contract_unchecked(record);
+        }
+        let Some(mut staged) = staged else {
+            return Ok(false);
+        };
         staged.rebuild_derived()?;
         *self = staged;
         Ok(true)

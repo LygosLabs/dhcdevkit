@@ -24,6 +24,20 @@ A unilateral oracle spend reveals the opening. Someone with the public announcem
 
 These transactions used test coins on the public SHRINCSnet custom signet. The loan events were simulated.
 
+### Three sales, repayment and a late collection
+
+This [funding output](https://mempool.shrincsnet.com/tx/8e36f9a5c6447197cf6a06bcc5781ba5721b8ef0d61a54e17ec06ddcdbfa44e9) locked 200,000 test sats in block 5852. The parties agreed to ten equal steps and three eligible buyers. Each sale spends the live loan output once. Output 0 holds the sold lot and output 1 keeps the remaining collateral locked. Follow output 1 down the table.
+
+| Sale | Split transaction | Remaining collateral | Collection from output 0 |
+| --- | --- | ---: | --- |
+| 1 | [Split off 20,000 sats](https://mempool.shrincsnet.com/tx/43242e410770175c64011ccf70507dac7768efa1bc1be3fc8f5558d987c04587) | 180,000 sats | [North](https://mempool.shrincsnet.com/tx/1ff78787ac3ba1afd344cc3ef72ec8c4d62c59f7add8b7f063e34ad5e691aeb8) |
+| 2 | [Split off 20,000 sats](https://mempool.shrincsnet.com/tx/7a003b5f807cf0fc027bc791270c92102273d788a2de67b11d56e32d5e057f47) | 160,000 sats | [West](https://mempool.shrincsnet.com/tx/2bd3d41e23e3ac4c77cba8d50447722677ca023eaadb9341365a08a4e444ff34) |
+| 3 | [Split off 20,000 sats](https://mempool.shrincsnet.com/tx/8b14136fa57494600bec35c83b076786ebf8fda83c42781e8f2c8597dbbc467e) | 140,000 sats | [East, after repayment](https://mempool.shrincsnet.com/tx/e2b8cd33c5c701283796fa9facfb177a142cd9a765d6b4f15241b8dae18ae3a2) |
+
+The [repayment](https://mempool.shrincsnet.com/tx/75cb3a44f6939418eb9df43433d56b35bf8b1a917c3288c57de226816afc7ce6) returned **138,800 sats** to the borrower. It confirmed in block 5854. East collected in block 5855. Each buyer received 17,600 sats after the 1,200-sat split fee and 1,200-sat collection fee. Repayment cost a further 1,200 sats. The buyer choice never changes the transaction ID used for the next step.
+
+After [building the clients](#build-and-check-the-clients), open `dhc-verify/dist/dhc-verify.html`, select **Partial liquidation ladder** and click **Replay three sales and repayment**. The [standalone CLI](dhc-verify/README.md#verify-a-ladder-or-a-two-event-top-up) checks the same records with `bash dhc-verify/test/ladder/replay.sh --summary`. The [ladder guide](hdk/LADDER.md) compares fixed destinations with letting a registered buyer sign for its own lot.
+
 ### DLC to DHC upgrade
 
 [Fund a DLC](https://mempool.shrincsnet.com/tx/600b192fd88a14366f2186b89f94c4d915447daedcafb72ccba5e1556b107d08) → [Upgrade to a DHC](https://mempool.shrincsnet.com/tx/aa3fdef09c10c172a99112495e228ddede540c20e97b6bff36ec9dab45ae3305) → [Release collateral on repayment](https://mempool.shrincsnet.com/tx/9e88e0596517f68d6f697a59b8e059217db0c22209b4e4e43a9e71a088090e27)
@@ -71,6 +85,8 @@ Already have a funded DLC in a test environment? Try the [cooperative upgrade](h
 | --- | --- |
 | Contracts, signing, oracles and command-line tools | [Rust SDK](hdk/README.md) · [Design](hdk/DESIGN.md) · [API migration](hdk/MIGRATION.md) |
 | Upgrade a funded DLC with both original keys | [Cooperative upgrade](hdk/UPGRADE.md) · [DDK adapter](hdk-ddk/README.md) · [Regtest rehearsal](examples/ddk/README.md#exercise-a-cooperative-upgrade) |
+| Sell fixed lots while keeping the rest locked | [Ladder SDK and signing costs](hdk/LADDER.md) · [Mined tests](tests/ladder/README.md) · [Fee experiments](research/fees/README.md) |
+| Preserve old payouts during an unconfirmed top-up | [Two-event top-up](hdk/DISJOINT.md) · [Exclusive oracle decisions](dhc-oracle/README.md#http-contract) |
 | Peer messages and restart recovery | [Wire format](hdk/WIRE.md) · [Exchange](hdk/EXCHANGE.md) · [Backups](hdk/RECOVERY.md) |
 | Local peer communication and persistence | [SQLite exchange and authenticated Unix sockets](dhc-peer/README.md) |
 | Oracle service and reference inputs | [PostgreSQL oracle](dhc-oracle/README.md) · [BTC-USD minute close](examples/price-feed/README.md) · [One DDK and DHC decision](examples/dual-oracle/README.md) |
@@ -107,7 +123,7 @@ Run these from the repository root after the client build. Each command uses dis
 | --- | --- | --- |
 | `./scripts/check-service.sh` | Concurrent oracle writers, process restart, a recorded price, matching DDK and DHC evidence and a full peer exchange reviewed against the service | Linux, Docker with a cached `postgres:17` image, OpenSSL and curl |
 | `./scripts/check-privacy.sh` | Hash-only models, signature positions, alternate commitments and local signed witnesses | GNU patch |
-| `NODESRC=/path/to/hashstone ./scripts/regtest.sh` | Funding, DLC upgrades, updates, settlement, wallet signatures, witness changes, reorgs and private-tag spends | [Built experimental node](hdk/REGTEST.md), Python 3.14 and the pinned BDK fork dependencies |
+| `NODESRC=/path/to/hashstone ./scripts/regtest.sh` | Funding, DLC upgrades, two-event top-ups, partial liquidations, fee sponsorship, settlement, wallet signatures, witness changes, reorgs and private-tag spends | [Built experimental node](hdk/REGTEST.md), Python 3.14 and the pinned BDK fork dependencies |
 
 The [verification workflow](.github/workflows/verify.yml) runs the client, service and privacy checks on pull requests and pushes to main. On main and manual runs it also builds pinned Hashstone and historical SHRINCSnet nodes and runs isolated regtests on each. Its `dhc-verify-<commit>` artifact contains the self-contained HTML and CLI, the license, third-party notices and SHA-256 checksums. Use a trusted build of the expected revision. A checksum from the same download detects corruption but cannot authenticate the source.
 

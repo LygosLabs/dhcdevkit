@@ -557,4 +557,5 @@ fn late_discovery_requires_rescan_and_same_block_children_need_consensus_order()
     Ok(())
 }
 
+mod ladder;
 mod regtest;

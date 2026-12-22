@@ -522,6 +522,7 @@ impl LoanScenario {
             funding: None,
             timestamps: None,
             dlc: None,
+            parent: None,
         };
         offer.validate()?;
         Ok(offer)

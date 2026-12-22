@@ -63,11 +63,12 @@ impl VerifiedContract {
             .position(|s| s == label)
             .context("unknown outcome")?;
         let branch = &self.plan.branches[i];
+        let (event, outcome) = offer.event_outcome(label)?;
         let claim = Claim {
             id: self.id(),
-            event: offer.terms.event_id,
+            event,
             profile: offer.terms.profile,
-            label: label.to_owned(),
+            label: outcome.to_owned(),
             threshold: offer.threshold(),
             commitments,
             keys: [offer.borrower.exits, offer.lender.exits],

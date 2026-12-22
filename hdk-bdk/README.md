@@ -45,6 +45,35 @@ Serialize updates and use a single database transaction. After a failed commit b
 
 Read `contracts.tracker().observed_spend(verified, successor)` after changes. A joint close and an oracle exit can pay identical outputs with the same transaction ID. The live witness distinguishes them. Query the tracker for balances, spend confirmation depths and classification.
 
+## Liquidation ladders
+
+Call `contracts.register_ladder(&ladder)?` before the scan above. This adds every possible successor and sold lot to the same watch set, including both outputs of each intermediate split. Keep scanning after repayment or the final sale. Buyers can collect earlier lots later, in any order.
+
+After each sync, read `contracts.ladder(&ladder)?`. The `confirmed` view uses the active chain alone. The `projected` view also follows pending transactions and replacements. In each view:
+
+- `position` describes the borrower. Only `Position::Locked(coin)` contributes remaining loan collateral.
+- `outstanding` lists uncollected lots at their actual output values after split fees. A buyer still needs the applicable winner authorization to collect.
+- `delivered` gives each collected lot's zero-based step, buyer, transaction ID and confirmation status.
+
+The tracker's aggregate balance includes sold outputs. Use the separate positions for loan accounting. The adapter checks exact spend witnesses when reading the ladder. A missing parent or unrecognized spend makes that read fail even if the raw scan was accepted. Treat the state as unresolved in that case.
+
+Persist the wallet and tracker together as above. Store the verified archive separately and authenticate the policy and funding outpoint independently. The tracker snapshot holds registrations and chain evidence. It cannot reconstruct the parties' approvals. After restoring the wallet and tracker:
+
+```rust,no_run
+# use hdk::ladder::{VerifiedLadder, Policy};
+# use hdk::bitcoin::OutPoint;
+# fn restored(contracts: &hdk_bdk::ContractUtxoTracker, archive: &[u8], policy: &Policy, funding: OutPoint) -> anyhow::Result<()> {
+let ladder = VerifiedLadder::restore(archive, policy, funding)?;
+let view = contracts.ladder(&ladder)?;
+for lot in &view.confirmed.outstanding {
+    println!("step {} still holds {} at {}", lot.step, lot.value, lot.outpoint);
+}
+# Ok(())
+# }
+```
+
+The [offline ladder test](tests/ladder/mod.rs) follows a pending split, competing repayment, SQLite restart, late buyer collection and a reorg that restores both outstanding lots.
+
 ## Source requirements
 
 - Use a trusted validating source. Supply consecutive wallet checkpoints over the new or replacement suffix, including empty blocks, and a retained common block. Sparse responses need additional checkpoints. After `checkpoint_keeping(depth)`, a deeper reorg requires a rescan.

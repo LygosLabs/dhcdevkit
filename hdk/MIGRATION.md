@@ -2,6 +2,8 @@
 
 **Rust callers need a source update.** Existing HDK v1 Offer, Accept, Sign, Archive and BackupAck frames retain their encoding and IDs. Keep the original approval, signed messages, backups and recovery files. Regenerating a signature with an already consumed stateful signer is unsafe.
 
+The new optional `Offer::parent` field defaults to absent on the wire. Set `parent: None` in ordinary Rust struct literals, or use `create_offer`. For a [two-event top-up](DISJOINT.md), use `disjoint::top_up` and bind the approved predecessor again after decoding. Use the dedicated two-archive verifier for recovery.
+
 ## Renamed operations
 
 | Previous Rust call or type | Current equivalent |

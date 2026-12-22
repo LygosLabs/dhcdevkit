@@ -1,0 +1,79 @@
+{
+  "oracleKeys": [
+    "87759a62180ccd6f18451f7c8bfe9dee1d9eb3784682560ca5c9bc472fb638d15d7cbb31c6ce386e2be749466863b39f"
+  ],
+  "threshold": 1,
+  "eventId": "8def6f8e047da1dc5033c24dc76bdb6ac06cbd551cca2eaaeb463a7be9fbf07c",
+  "lockedSats": "100010000",
+  "exitFeeSats": "10000",
+  "offerId": "27043ec1dc14b1a09661caa5fd99daceaed7f532d5429c27150aa1d5c4c806e6",
+  "profile": "typed",
+  "bits": null,
+  "parties": {
+    "borrower": {
+      "exits": "d5502cf07a417de772e2601e70e3cd73a6be41233d5457a43399d57c09462dcfbc422b3025ef3508851b3ee0542e5bc7",
+      "joint": "263b759c10c8c962b7695bd458f0393ed43051b5a70393add8051bf46fc04b70d8c9480232e59ab5835d5c3570b8875d"
+    },
+    "lender": {
+      "exits": "f3e4e09be124c5eeda5ee6566c1a4c3e72c96482963429932d1f289c773d30c46a813139fcd63cdb653038da9e695eb7",
+      "joint": "1d8f2e56b242b18a4bc7f68ad2a9ff4423ab98832b1d36fe8bddc3adf70bb7dc20b6c43addd0735076b33f6b6eac4474"
+    }
+  },
+  "funding": {
+    "inputs": [
+      {
+        "outpoint": "bbfcb9a46e88957b655946178e53ff7ab00c72117e45179dd2302d3aae45a97d:0",
+        "sats": "100020000",
+        "script": "52208baf6b6d421d7fe46aa8c24612ae2f1820c6f0b8c6d52498906ea970049744f0"
+      }
+    ],
+    "change": [],
+    "feeSats": "10000"
+  },
+  "exits": [
+    {
+      "kind": "outcome",
+      "label": "buyer-0",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "100000000",
+          "script": "5220d05efdd772be994c0d0472e28ef61a7c59d973f9eda3a2b13bfacb3c848885c0"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "buyer-1",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "100000000",
+          "script": "5220faa8f82d8f2bca27a00399407a9c70c5ed395437547631e93d2327cb2f5b19e5"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "buyer-2",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "100000000",
+          "script": "5220599585f692713744b955f717da23beed5d1622442d410685294c441b28670bef"
+        }
+      ]
+    },
+    {
+      "kind": "outcome",
+      "label": "released",
+      "lockTime": 0,
+      "outputs": [
+        {
+          "sats": "100000000",
+          "script": "5220023e88d184057da3f54385bf8da17c9ea8d34b44ee68a1031fa1bcd34b8b1848"
+        }
+      ]
+    }
+  ]
+}

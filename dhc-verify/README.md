@@ -1,6 +1,6 @@
 # DHC Verify
 
-A borrower or lender can inspect a proposed agreement and verify its signed exits locally. These tools use experimental HDK v1 on Hashstone and historical SHRINCSnet regtest. Use synthetic data and test coins only. The HTML and CLI never sign, broadcast or call a node. The HTML is fully offline. The CLI makes requests only when given an explicit loopback oracle URL.
+A borrower or lender can inspect a proposed agreement and verify its signed exits locally. These tools use experimental HDK on Hashstone and historical SHRINCSnet regtest. Use synthetic data and test coins only. The HTML and CLI never sign, broadcast or call a node. The HTML is fully offline. The CLI makes requests only when given an explicit loopback oracle URL.
 
 ## Try the standalone verifier
 
@@ -12,6 +12,38 @@ Open `dist/dhc-verify.html` in a browser that enables WebAssembly and Web Crypto
 * Choose **Try a signed example**, then **Try a different trusted oracle**. The original signature still verifies. The agreement fails the independent key check. Switching the expectation back restores the original verdict.
 
 Files and reports can expose the full loan. Keep them local. Never supply private keys or seeds.
+
+## Verify a ladder or a two-event top-up
+
+Select the agreement type in the offline HTML, or start a CLI command with `--ladder` or `--disjoint`. Each mode requires complete signed agreements and separate local references. Exit code 0 means the supplied evidence matches. Missing evidence or a failed check returns 1. Omit `--summary` for JSON. Run the examples below from `dhc-verify/` after building.
+
+Append `--target hashstone` or select Hashstone in the HTML to require HashCover for the ladder or both top-up agreements. These reviews check agreement profiles only. They do not verify wallet funding witnesses or detect the active network. The built-in ladder uses HashCover and the historical top-up example uses Typed.
+
+**Fixed lots.** In the HTML choose **Partial liquidation ladder** and **Replay three sales and repayment**. Advance from **Third sale** to **Repayment** and **East**. The loan closes while the third lot stays collectible. The example uses only the built-in public test records.
+
+[Replay the public example](../README.md#three-sales-repayment-and-a-late-collection) with `bash test/ladder/replay.sh --summary`. To see the position after the first sale and before its buyer collects, run
+
+```sh
+node dist/dhc-verify.mjs --ladder test/ladder/ladder.json \
+  --policy test/ladder/policy.json --observed test/ladder/funding.hex --vout 0 \
+  --spend test/ladder/split-0.hex --summary
+```
+
+The verifier rebuilds every continuation and payment from the [approved policy](../hdk/LADDER.md), checks both parties' signatures, matches the exact funding output and authenticates the two event menus at every step. A fixed buyer can compare its script with the roster. A registered buyer should compare its verification key. Buyer selection uses that same roster at every step. The report includes the gross lot, fees and the split between collateral and sold funds.
+
+Supply zero or more witnessed transaction hex files in any order. Include the parent splits. A gap, conflicting spend, or altered witness fails verification. `remainingSats` and `uncollected` describe **only the supplied history**. Omitting a valid later collection leaves the lot outstanding in this report. A registered buyer can construct another valid transaction shape outside the SDK. Such a spend needs separate investigation. For a live position, follow the [wallet tracker](../hdk-bdk/README.md).
+
+**Two-event top-up.** In the HTML choose **Top-up with two oracle events** and **Try a two-event top-up**. To check your own files, use the original archive and its original approved policy alongside the successor and its own approved policy.
+
+```sh
+node dist/dhc-verify.mjs --disjoint test/disjoint/successor.hdk \
+  --policy test/disjoint/successor.json --parent test/disjoint/parent.hdk \
+  --parent-policy test/disjoint/parent.json --summary
+```
+
+Compare the two rows for `buyer-1`. The original event pays 100,000,000 sats to the buyer and 20,000,000 sats to the return script. The new event pays 120,000,000 sats to the buyer. The [top-up guide](../hdk/DISJOINT.md) explains the two pins, the exact parent input and the required oracle coordination.
+
+All references here are synthetic test fixtures. For an independent review, obtain the policies and observed funding data from trusted records outside the bundle. These modes cannot establish confirmations, funding witness validity, backup availability, or whether the oracle made the right decision.
 
 ## Review your own test agreement
 

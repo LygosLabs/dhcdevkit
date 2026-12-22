@@ -34,6 +34,7 @@ pub mod claim;
 pub mod close;
 pub mod collector;
 pub mod delivery;
+pub mod disjoint;
 pub mod estimate;
 pub mod events;
 pub mod external;
@@ -57,5 +58,6 @@ pub use types::{
 };
 pub use verify::{VerifiedContract, verify_signed_contract};
 
-use context::{Plan, bind_script, spend, witness};
+use context::{Plan, bind_script};
+pub(crate) use context::{spend, witness};
 use types::validate_payouts;

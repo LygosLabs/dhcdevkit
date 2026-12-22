@@ -12,10 +12,12 @@ use hdk::{
         VerifiedContract,
         tracker::{BlockRef, ContractUtxoTracker as Tracker, TrackerSnapshot},
     },
+    ladder::VerifiedLadder,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
+pub mod ladder;
 mod sync;
 
 /// A failed import, registration, chain update or checkpoint. A rejected
@@ -135,6 +137,22 @@ impl ContractUtxoTracker {
             self.stage = Some(OnceLock::new());
         }
         Ok(added)
+    }
+
+    /// Include every possible lot and successor in the next scan and snapshot.
+    pub fn register_ladder(&mut self, ladder: &VerifiedLadder) -> Result<bool, Error> {
+        let added = self.inner.register_ladder(ladder)?;
+        if added {
+            self.stage = Some(OnceLock::new());
+        }
+        Ok(added)
+    }
+
+    /// Resolve a registered ladder against the latest scan. Requires the verified
+    /// plan again after restart. Incomplete ancestry or an unrecognized witness
+    /// is an error even when the transaction ID matches a known template.
+    pub fn ladder(&self, ladder: &VerifiedLadder) -> Result<ladder::View, Error> {
+        Ok(ladder::View::read(&self.inner, ladder)?)
     }
 
     /// Compact HDK history while preserving spend witnesses and the indicated

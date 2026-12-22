@@ -590,11 +590,8 @@ impl Collector {
             self.offer.bits().is_none(),
             "numeric observation required for this contract"
         );
-        let (_, announcement) = self.offer.oracles().nth(oracle).context("unknown oracle")?;
-        let expected = announcement
-            .commitments
-            .get(label)
-            .context("unknown outcome")?;
+        let commitments = self.offer.named_commitments(label)?;
+        let expected = commitments.get(oracle).context("unknown oracle")?;
         ensure!(
             *expected == commitment(&opening),
             "invalid opening for oracle {oracle} and outcome {label:?}"

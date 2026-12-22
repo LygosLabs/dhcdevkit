@@ -14,6 +14,9 @@ impl VerifiedContract {
         let new = &next.archive.offer;
         self.target.check_profile(new.terms.profile)?;
         next.target.check_profile(old.terms.profile)?;
+        if let Some(parent) = &new.parent {
+            ensure!(parent.id == self.id(), "wrong predecessor");
+        }
         let (index, prevouts) = if let Some(f) = &new.funding {
             let index = f
                 .inputs

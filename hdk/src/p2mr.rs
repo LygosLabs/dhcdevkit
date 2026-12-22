@@ -122,6 +122,15 @@ impl Profile {
             Self::HashCover => (0xd3, 0xd2),
         }
     }
+    pub(crate) fn single(self, key: crate::signing::Key) -> Vec<u8> {
+        let mut b = match self {
+            Self::Typed => vec![49, 1],
+            Self::HashCover => vec![48],
+        };
+        b.extend(key.0);
+        b.push(self.checks().1);
+        b
+    }
     pub(crate) fn pair(self, first: &[u8; 48], second: &[u8; 48]) -> Vec<u8> {
         let (verify, check) = self.checks();
         let mut result = Vec::new();
@@ -234,14 +243,6 @@ pub(crate) fn payout_paths(
     backup: crate::signing::Key,
 ) -> Result<(ScriptBuf, Vec<Branch>)> {
     ensure!(primary != backup, "choose two distinct wallet keys");
-    let scripts = [primary, backup].map(|key| {
-        let mut b = match profile {
-            Profile::Typed => vec![49, 1],
-            Profile::HashCover => vec![48],
-        };
-        b.extend(key.0);
-        b.push(profile.checks().1);
-        ScriptBuf::from_bytes(b)
-    });
+    let scripts = [primary, backup].map(|key| ScriptBuf::from_bytes(profile.single(key)));
     tree(profile, Vec::from(scripts))
 }
