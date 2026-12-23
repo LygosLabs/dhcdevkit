@@ -20,6 +20,7 @@ For the Rust command line, export `HDK_TARGET=hashstone` to require HashCover. N
 | --- | --- |
 | Compare terms, oracle keys, signatures and backups against local records | [Independent review](REVIEW.md) and [Rust API](src/contract/review.rs) |
 | Move a funded DLC into a timestamped DHC with both parties | [Upgrade guide](UPGRADE.md) and [native API](src/contract/upgrade.rs) |
+| Let either wallet withhold a classical spend while preserving DHC settlement | [Two-secret tripwire](TRIPWIRE.md) and [Hashstone example](../examples/paired-paths/README.md#two-wallet-secrets) |
 | Resume Offer, Accept and Sign after a restart | [Exchange guide](EXCHANGE.md) and [two-peer example](examples/exchange.rs) |
 | Recover from an offline bundle or unordered fragments | [Recovery guide](RECOVERY.md) and [example](examples/recovery.rs) |
 | Give a third party one precommitted exit | [Recipient claims](CLAIMS.md) |

@@ -1,0 +1,146 @@
+{
+  "regtest": true,
+  "active": [
+    "bip34",
+    "bip66",
+    "bip65",
+    "csv",
+    "segwit",
+    "p2mr",
+    "p521"
+  ],
+  "cases": [
+    {
+      "label": "repay",
+      "withheld": "neither",
+      "path": "dlc",
+      "vsize": 188,
+      "weight": 750,
+      "payout_sats": 990000,
+      "funding": "dba467fbf9854add90ecff3d9a60967c5aa224db9863fb607ae4aa4c99f31717",
+      "settlement": "1cc876a88e4844f0067c80533b0d18eafc568b0d5be6ca2f4a683da51619c0a1",
+      "wtxid": "ab740105d7635f3c2e497bb5474714b7c81ba4cb1df96bbb62e96df32eecf955",
+      "sweep": "529e88bf80b92a434020486ee13408fddc477ddb352ee3e39a14d3e5bae026c5",
+      "refused": [
+        "missing_both",
+        "swapped",
+        "missing_borrower",
+        "missing_lender",
+        "oracle_as_gate"
+      ]
+    },
+    {
+      "label": "repay",
+      "withheld": "borrower",
+      "path": "dhc",
+      "vsize": 438,
+      "weight": 1752,
+      "payout_sats": 990000,
+      "funding": "c71a9da2f150c3c65164867095964ec9cfebf02aaa940b9dd906012557e57807",
+      "settlement": "c33a23d568cbede3480e641ccf30eaddd6f5f732bdfa3eeb0aabe1d7c29b07a4",
+      "wtxid": "3bc3564feef3f966d303baadf0c8059ef1f58a6292728f4e0002f4a6f8cefe39",
+      "sweep": "1eca48045ba401b9fd735ca4a28e6bb5318f87f2b5bf532e90f1f6147105b017",
+      "refused": [
+        "missing_both",
+        "one_disclosure",
+        "repeated"
+      ]
+    },
+    {
+      "label": "repay",
+      "withheld": "lender",
+      "path": "dhc",
+      "vsize": 438,
+      "weight": 1752,
+      "payout_sats": 990000,
+      "funding": "55f426059c4a8837a33129b35e42bf236a69aa3170ed8a46c3fff7da31f91e07",
+      "settlement": "34abb4adca2e506d2e7811901e08a4fd13f8410fd3438c822790beca7f16a917",
+      "wtxid": "fde7e36aecb9492736a1120f1c20fba2c467b0d9758373bd0e68bfac144a70e8",
+      "sweep": "3b9dccec415826074d3d9586136a801f8c74b23294faacda6e1d96da73ac60f7",
+      "refused": [
+        "missing_both",
+        "one_disclosure",
+        "repeated"
+      ]
+    },
+    {
+      "label": "repay",
+      "withheld": "both",
+      "path": "dhc",
+      "vsize": 438,
+      "weight": 1752,
+      "payout_sats": 990000,
+      "funding": "80741d8fb16e70a394bfda08d71809c6828b3c4dc0eeae132ddfb0537ae0a4cb",
+      "settlement": "0b446335a68db4e92c63b636171d3a1808ce089f6fc02f320975b7ab75bf05dc",
+      "wtxid": "30142fe66a7643570910128918fdea5a16ded1d4cdd09940d38185268e151e28",
+      "sweep": "987b8ad354eba27956a81cdc2f446fd0092f4dce9ed3f18247931e0a500837ad",
+      "refused": []
+    },
+    {
+      "label": "liquidate",
+      "withheld": "neither",
+      "path": "dlc",
+      "vsize": 188,
+      "weight": 750,
+      "payout_sats": 990000,
+      "funding": "2a56648d06eb30cb3a30c7f17b30fd6e4fc4732cd4716b5af9878cd08f6a3958",
+      "settlement": "9b52709ff675394a27d34b4ac8e8ddbf6dcf3aa486719374ce993407ec5b9df5",
+      "wtxid": "e49ee3fa0a57f81cb712cbdf18f4eddc5dee21c8c97c78bd56c99e9f05dc84a8",
+      "sweep": "f02071a717ddaafdad28fb74e10778f4d1158ca5317b1304994cf1b744b1866e",
+      "refused": [
+        "missing_both",
+        "swapped",
+        "missing_borrower",
+        "missing_lender",
+        "oracle_as_gate"
+      ]
+    },
+    {
+      "label": "liquidate",
+      "withheld": "borrower",
+      "path": "dhc",
+      "vsize": 438,
+      "weight": 1752,
+      "payout_sats": 990000,
+      "funding": "cd3de04424bbffaf74035458e0654fa2bd67b1039e66e5c421b7fb1f2ef2fe7a",
+      "settlement": "d66e74e434d6eca579df7a0e5b47e8405e3596f9d6196d2dbd89d5590c0b2fc4",
+      "wtxid": "8532e13c82cf82493f2af332af60f3140b71c4ac6a2519ae47407943cda57249",
+      "sweep": "3cabde9030984e43dc04e9d69f6a40894aa2c318dbe9fda5ba95841b19366855",
+      "refused": [
+        "missing_both",
+        "one_disclosure",
+        "repeated"
+      ]
+    },
+    {
+      "label": "liquidate",
+      "withheld": "lender",
+      "path": "dhc",
+      "vsize": 438,
+      "weight": 1752,
+      "payout_sats": 990000,
+      "funding": "48d1f3cba70277297119a81d853ab8d8fbf9d190e12059a7f4d54aceeecea1ff",
+      "settlement": "7f563e79c17ab0b3ea253f4321b262079fe21d849c6b399b9619674729bd4a78",
+      "wtxid": "d5b6875f5304432348b3d05794a0c8d7c830d17892f4097de85ae53d3bb9f399",
+      "sweep": "8f1012e3fb51192345fdc61cb0c59e654bd503a7dada168f11c699b1ac1442ea",
+      "refused": [
+        "missing_both",
+        "one_disclosure",
+        "repeated"
+      ]
+    },
+    {
+      "label": "liquidate",
+      "withheld": "both",
+      "path": "dhc",
+      "vsize": 438,
+      "weight": 1752,
+      "payout_sats": 990000,
+      "funding": "c7cc4ea857d86c1caf2395f5388fab65b521f046ac0107a3781a11f49c1af068",
+      "settlement": "25deb3670b26eb3a5f800740f949b4c8f265b8f0dd27712ad278e35e813053a3",
+      "wtxid": "8da9653d60f960ac06fb1b776ee95d906925d9ca8ca2d489fe8a550317772ae2",
+      "sweep": "70c61059492d0be630588d6da89ba6473b5a8a63c163b0b1052750b0e90c7c35",
+      "refused": []
+    }
+  ]
+}

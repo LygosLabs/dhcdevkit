@@ -4,6 +4,8 @@
 
 #![forbid(unsafe_code)]
 
+mod tripwire;
+
 use anyhow::{Context, Result, ensure};
 use ddk_dlc::{
     OracleInfo, get_adaptor_point_from_oracle_info, secp_utils, secp256k1_zkp::Secp256k1,
@@ -53,41 +55,63 @@ fn main() -> Result<()> {
     verify_dual_announcement(keys.dhc_key, keys.dlc_public_key, id, &ann)?;
     let schnorr = Schnorr::<Sha256, nonce::Deterministic<Sha256>>::default();
     let mut presigs = BTreeMap::new();
+    let gated = match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        [] => false,
+        [flag] if flag == "--tripwire" => true,
+        _ => anyhow::bail!("expected no arguments or --tripwire"),
+    };
+    let mut wallets = None;
     let mut dhc = BTreeMap::new();
-    // Only the public keys and presigned exits survive until the decision.
+    // Retire all signing keys before funding. Wallet preimages stay separate.
     let pubs;
     {
         let mut secp_keys = Vec::new();
-        let mut sh_keys = Vec::new();
+
         for _ in 0..2 {
             secp_keys.push(schnorr.new_keypair(Scalar::from_bytes(random()?).context("scalar")?));
-            sh_keys.push(shrincs::keygen(
-                &random()?,
-                shrincs::TreeStructure::Balanced { depth: 1 },
-            )?);
         }
         pubs = secp_keys.iter().map(|k| k.public_key()).collect::<Vec<_>>();
-        let commitments = ann
-            .dhc
-            .commitments
-            .iter()
-            .map(|(k, v)| (k, hex::encode(v)))
-            .collect::<BTreeMap<_, _>>();
-        send(json!({
-            "tag": hex::encode(random::<32>()?),
-            "secp": pubs.iter().map(|k| hex::encode(k.to_xonly_bytes())).collect::<Vec<_>>(),
-            "shrincs": sh_keys.iter().map(|k| hex::encode(k.public)).collect::<Vec<_>>(),
-            "commitments": commitments,
-        }))?;
-        let requests = read()?;
-        for (i, label) in labels.iter().enumerate() {
-            let digest = |n: &str| -> Result<[u8; 32]> {
-                let mut out = [0; 32];
-                hex::decode_to_slice(requests[*label][n].as_str().context("digest")?, &mut out)?;
-                Ok(out)
-            };
-            let msg = digest("secp")?;
-            let sh_msg = digest("dhc")?;
+        let secp = pubs.iter().map(|k| k.to_xonly_bytes()).collect::<Vec<_>>();
+        let messages = if gated {
+            let (state, messages) = tripwire::prepare(&ann, keys, &secp)?;
+            wallets = Some(state);
+            messages
+        } else {
+            let sh_keys = [
+                shrincs::keygen(&random()?, shrincs::TreeStructure::Balanced { depth: 1 })?,
+                shrincs::keygen(&random()?, shrincs::TreeStructure::Balanced { depth: 1 })?,
+            ];
+            send(json!({
+                "tag": hex::encode(random::<32>()?),
+                "secp": secp.iter().map(hex::encode).collect::<Vec<_>>(),
+                "shrincs": sh_keys.iter().map(|k| hex::encode(k.public)).collect::<Vec<_>>(),
+                "commitments": ann.dhc.commitments.iter().map(|(k,v)|(k,hex::encode(v))).collect::<BTreeMap<_,_>>(),
+            }))?;
+            let requests = read()?;
+            let mut messages = BTreeMap::new();
+            for (i, label) in labels.iter().enumerate() {
+                let digest = |n: &str| -> Result<[u8; 32]> {
+                    let mut out = [0; 32];
+                    hex::decode_to_slice(
+                        requests[*label][n].as_str().context("digest")?,
+                        &mut out,
+                    )?;
+                    Ok(out)
+                };
+                messages.insert(label.to_string(), digest("secp")?);
+                let sh_msg = digest("dhc")?;
+                let mut sigs = Vec::new();
+                for k in &sh_keys {
+                    let s = shrincs::sign(&sh_msg, CONTEXT, &k.secret, Some(i as u64), None)?;
+                    ensure!(shrincs::verify(&sh_msg, s.as_bytes(), CONTEXT, &k.public));
+                    sigs.push(hex::encode(s.as_bytes()));
+                }
+                dhc.insert(*label, sigs);
+            }
+            messages
+        };
+        for label in &labels {
+            let msg = messages[*label];
             // Encrypt both Schnorr signatures against the announced DLC outcome.
             let p = get_adaptor_point_from_oracle_info(
                 &Secp256k1::new(),
@@ -97,31 +121,29 @@ fn main() -> Result<()> {
             .map_err(|e| anyhow::anyhow!("{e}"))?;
             let y: Point = Point::from_bytes(p.serialize()).context("adaptor")?;
             let mut enc = Vec::new();
-            let mut sigs = Vec::new();
             for j in 0..2 {
                 let a = schnorr.encrypted_sign(&secp_keys[j], &y, Message::raw(&msg));
                 ensure!(schnorr.verify_encrypted_signature(&pubs[j], &y, Message::raw(&msg), &a));
                 enc.push(a);
-                // Each party signs each DHC leaf once, at a distinct tree index.
-                let s = shrincs::sign(&sh_msg, CONTEXT, &sh_keys[j].secret, Some(i as u64), None)?;
-                ensure!(shrincs::verify(
-                    &sh_msg,
-                    s.as_bytes(),
-                    CONTEXT,
-                    &sh_keys[j].public
-                ));
-                sigs.push(hex::encode(s.as_bytes()));
             }
             presigs.insert(*label, (msg, enc));
-            dhc.insert(*label, sigs);
         }
     }
     send(json!({"presigned": presigs.len(), "parties": pubs.len()}))?;
 
     // Wait for confirmation of the funding transaction before learning the outcome.
     let choice = read()?;
-    let chosen = choice.as_str().context("choice")?;
+    let chosen = if gated { &choice["label"] } else { &choice }
+        .as_str()
+        .context("choice")?;
     ensure!(labels.contains(&chosen));
+    let offline = gated && choice["withhold"] == "both";
+    if offline {
+        // Simulate wallet loss and discard all DLC adaptor material before
+        // the decision. A separate HDK process will receive just one claim.
+        drop(wallets.take());
+        presigs.clear();
+    }
     let out = oracle.decide(id, chosen)?;
     verify_dual_outcome(keys.dhc_key, keys.dlc_public_key, id, &ann, &out)?;
     let other = if chosen == "repay" {
@@ -133,6 +155,9 @@ fn main() -> Result<()> {
     let Receipt::Event { opening, .. } = out.dhc_receipt else {
         anyhow::bail!("unexpected evidence")
     };
+    if offline {
+        return send(json!({"opening": hex::encode(opening)}));
+    }
     // The public DLC attestation should complete exactly the selected pair.
     let (_, scalar) = secp_utils::schnorrsig_decompose(&out.dlc_attestation.signatures[0])
         .map_err(|e| anyhow::anyhow!("{e}"))?;
@@ -143,12 +168,19 @@ fn main() -> Result<()> {
             let sig = schnorr.decrypt_signature(attestation, a);
             ensure!(schnorr.verify(pk, Message::raw(&msg), &sig) == (label == chosen));
             if label == chosen {
-                completed.push(hex::encode(sig.to_bytes()));
+                completed.push(sig.to_bytes());
             }
         }
     }
+    if let Some(wallets) = wallets {
+        return wallets.settle(
+            &out.dhc_receipt,
+            &completed,
+            choice["withhold"].as_str().context("policy")?,
+        );
+    }
     send(json!({
-        "secp": completed,
+        "secp": completed.iter().map(hex::encode).collect::<Vec<_>>(),
         "dhc": dhc[chosen],
         "opening": hex::encode(opening),
     }))

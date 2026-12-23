@@ -62,25 +62,49 @@ impl VerifiedContract {
             .keys()
             .position(|s| s == label)
             .context("unknown outcome")?;
+        SignedMenu {
+            id: self.id(),
+            terms: &offer.terms,
+            plan: &self.plan,
+            keys: [offer.borrower.exits, offer.lender.exits],
+            batches: [&self.archive.sign.borrower, &self.archive.accept.lender],
+        }
+        .claim(i, label, offer.threshold(), commitments)
+    }
+}
+
+pub(super) struct SignedMenu<'a> {
+    pub id: Digest,
+    pub terms: &'a super::Terms,
+    pub plan: &'a super::Plan,
+    pub keys: [Key; 2],
+    pub batches: [&'a [Signature]; 2],
+}
+
+impl SignedMenu<'_> {
+    pub(super) fn claim(
+        &self,
+        i: usize,
+        label: &str,
+        threshold: usize,
+        commitments: Vec<Digest>,
+    ) -> Result<Claim> {
         let branch = &self.plan.branches[i];
         let claim = Claim {
-            id: self.id(),
-            event: offer.terms.event_id,
-            profile: offer.terms.profile,
+            id: self.id,
+            event: self.terms.event_id,
+            profile: self.terms.profile,
             label: label.to_owned(),
-            threshold: offer.threshold(),
+            threshold,
             commitments,
-            keys: [offer.borrower.exits, offer.lender.exits],
-            signatures: [
-                self.archive.sign.borrower[i].clone(),
-                self.archive.accept.lender[i].clone(),
-            ],
+            keys: self.keys,
+            signatures: self.batches.map(|batch| batch[i].clone()),
             branch: Branch {
                 script: branch.script.clone(),
                 control: branch.control.clone(),
             },
             body: self.plan.exits[i].clone(),
-            fee: offer.terms.exit_fee_sats,
+            fee: self.terms.exit_fee_sats,
         };
         ensure!(
             claim.encode().len() <= MAX_FRAME_SIZE,

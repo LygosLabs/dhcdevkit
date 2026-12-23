@@ -18,7 +18,7 @@ Hashstone activates P2MR with `-testactivationheight=p2mr@1`. CHECKSHRINCS uses 
 
 The optional `--p521-payout` test requires the P-521 branch. It pays a HashCover repayment to a separate P-521 recipient, uses the node's test signer for the sweep, checks that a changed payout is refused and mines the valid spend. The contract itself still uses two SHRINCS signatures.
 
-The [paired-paths example](../examples/paired-paths/README.md) confirms two alternative witnesses on competing regtest branches. It runs on both Hashstone builds. From this folder, use `cargo fetch --locked --manifest-path ../examples/paired-paths/Cargo.toml` and then `../examples/paired-paths/run.sh` with the exported variables above.
+The [paired-paths example](../examples/paired-paths/README.md) confirms two alternative witnesses on competing regtest branches. It also [tests two wallet secrets](TRIPWIRE.md) and redeems a saved claim in a separate process on both Hashstone builds. From this folder, use `cargo fetch --locked` and `cargo fetch --locked --manifest-path ../examples/paired-paths/Cargo.toml` and then `../examples/paired-paths/run.sh` with the exported variables above.
 
 For the complete suite run `./scripts/check.sh` from the repository root, then `HDK_TEST_P521=1 ./scripts/regtest.sh` with the exported variables above. Omit `HDK_TEST_P521` on a node without that extension. This also exercises wallet funding, DLC upgrades, observer restarts, witness changes, DHC Verify and chain reorganizations. Keep Python assertions enabled.
 

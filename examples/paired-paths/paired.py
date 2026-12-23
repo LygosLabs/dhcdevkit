@@ -1,11 +1,16 @@
 """Functional test for two equivalent spending paths on one Hashstone output."""
 
 import json
+import os
+import secrets
 import subprocess
+import tempfile
+from hashlib import sha256
 from pathlib import Path
 
 from feature_p2mr import Tree
 from node_rules import activation_args, check_node
+from test_framework.crypto import shrincs
 from test_framework.key import compute_xonly_pubkey, generate_privkey
 from test_framework.messages import (
     COutPoint,
@@ -52,7 +57,10 @@ def paths(announcement):
     a, b = map(bytes.fromhex, announcement["secp"])
     x, y = map(bytes.fromhex, announcement["shrincs"])
     tag = bytes.fromhex(announcement["tag"])
-    scripts = [("secp", CScript([a, OP_CHECKSIGVERIFY, b, OP_CHECKSIG]))]
+    prefix = []
+    for gate in announcement.get("gates", []):
+        prefix.extend([OP_SHA256, bytes.fromhex(gate), OP_EQUALVERIFY])
+    scripts = [("secp", CScript([*prefix, a, OP_CHECKSIGVERIFY, b, OP_CHECKSIG]))]
     for name in LABELS:
         commitment = bytes.fromhex(announcement["commitments"][name])
         scripts.append(
@@ -127,6 +135,31 @@ def check_report(report):
         assert case["paths"]["secp"]["wtxid"] != case["paths"]["dhc"]["wtxid"]
 
 
+def redeem(backup, funding_hex, label, opening):
+    """Give an independent CLI process a single claim and the mined coin."""
+    cli = (Path(os.environ["HDK_BIN_DIR"]) / "hdk").resolve()
+    receipt = {"kind": "event", "label": label, "opening": opening}
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory)
+        (path / "claim.hdkc").write_bytes(bytes.fromhex(backup["claim"]))
+        (path / "funding.hex").write_text(funding_hex)
+        (path / "receipt.json").write_text(json.dumps(receipt))
+        return subprocess.check_output(
+            [
+                cli,
+                "redeem",
+                "claim.hdkc",
+                "funding.hex",
+                "--sha256",
+                backup["pin"],
+                "--receipt",
+                "receipt.json",
+            ],
+            text=True,
+            cwd=path,
+        ).strip()
+
+
 class Paired(BitcoinTestFramework):
     def set_test_params(self):
         self.num_nodes = 1
@@ -159,6 +192,162 @@ class Paired(BitcoinTestFramework):
                 output[label] = self.exercise(label, first, signer)
         check_report(output)
         (ROOT / "target/results.json").write_text(json.dumps(output, indent=2) + "\n")
+
+        cases = []
+        for label in LABELS:
+            for withheld in ("neither", "borrower", "lender", "both"):
+                with subprocess.Popen(
+                    [ROOT / "target/debug/paired-paths", "--tripwire"],
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    text=True,
+                ) as signer:
+                    cases.append(self.tripwire(label, withheld, signer))
+        report = {"regtest": True, "active": output["active"], "cases": cases}
+        (ROOT / "target/tripwire.json").write_text(json.dumps(report, indent=2) + "\n")
+
+    def confirm(self, tx):
+        raw = tx.serialize().hex()
+        result = self.node.testmempoolaccept([raw])[0]
+        assert result["allowed"] and result["vsize"] == tx.get_vsize(), result
+        assert self.node.sendrawtransaction(raw) == tx.txid_hex
+        block = self.generate(self.wallet, 1)[0]
+        assert self.node.getrawtransaction(tx.txid_hex, False, block) == raw
+        assert self.node.gettxout(tx.txid_hex, 0, False)["confirmations"] == 1
+        return block
+
+    def tripwire(self, label, withheld, signer):
+        # One new SHRINCS-only destination per outcome. Only the winner signs.
+        recipients = {}
+        for name in LABELS:
+            sk, pk = shrincs.shrincs_keygen(secrets.token_bytes(48), bytes([0, 1]))
+            recipients[name] = sk, Tree([("collect", CScript([pk, OP_CHECKSHRINCS]))])
+        coin = self.wallet.create_self_transfer(fee_rate=0)["tx"]
+        source = coin.vin[0].prevout
+        wallet = coin.vout[0]
+        put(
+            signer,
+            {
+                "outpoint": f"{source.hash:064x}:{source.n}",
+                "wallet": wallet.scriptPubKey.hex(),
+                "value": wallet.nValue,
+                "recipients": {k: t.spk.hex() for k, (_, t) in recipients.items()},
+            },
+        )
+        ann = take(signer)
+        assert len(set(ann["gates"])) == 2
+        assert set(ann["gates"]).isdisjoint(ann["commitments"].values())
+        tree = paths(ann)
+        funding = tx_from_hex(ann["funding"])
+        expected = CTransaction()
+        expected.vin = [CTxIn(source, nSequence=0xFFFFFFFD)]
+        expected.vout = [
+            CTxOut(VALUE, tree.spk),
+            CTxOut(wallet.nValue - VALUE - 1000, wallet.scriptPubKey),
+        ]
+        assert funding.serialize() == expected.serialize()
+        bodies = {}
+        for name, (_, t) in recipients.items():
+            body = CTransaction()
+            body.vin = [CTxIn(COutPoint(funding.txid_int, 0), nSequence=0xFFFFFFFD)]
+            body.vout = [CTxOut(PAYOUT, t.spk)]
+            assert digest(body, funding.vout[:1], tree, "secp") == ann["messages"][name]
+            bodies[name] = body
+        assert take(signer) == {"presigned": 2, "parties": 2}
+        self.wallet.sign_tx(funding)
+        block = self.confirm(funding)
+        observed = self.node.getrawtransaction(funding.txid_hex, False, block)
+        put(signer, {"label": label, "withhold": withheld})
+        proof = take(signer)
+        assert signer.wait(timeout=15) == 0
+        raw_dhc = redeem(ann["backups"][label], observed, label, proof["opening"])
+        dhc = tx_from_hex(raw_dhc)
+        assert dhc.get_weight() == 1752
+        assert (
+            dhc.serialize_without_witness() == bodies[label].serialize_without_witness()
+        )
+        assert self.node.testmempoolaccept([raw_dhc])[0]["allowed"]
+        assert dhc.wit.vtxinwit[0].scriptWitness.stack[-3:] == [
+            bytes.fromhex(proof["opening"]),
+            bytes(tree.leaves[label][1]),
+            tree.control(label),
+        ]
+        selected = dhc
+        bad = {}
+        if withheld == "both":
+            assert set(proof) == {"opening"}
+        else:
+            no_secrets = witness(bodies[label], "secp", tree, label, proof)
+            bad["missing_both"] = no_secrets
+
+            def attach(items):
+                tx = CTransaction(no_secrets)
+                tx.wit.vtxinwit[0].scriptWitness.stack[-2:-2] = items
+                return tx
+
+            if withheld == "neither":
+                selected = tx_from_hex(proof["dlc"])
+                assert selected.get_weight() == 750
+                assert (
+                    selected.txid_hex == dhc.txid_hex
+                    and selected.wtxid_hex != dhc.wtxid_hex
+                )
+                stack = selected.wit.vtxinwit[0].scriptWitness.stack
+                b, a = stack[2:4]
+                assert [sha256(x).hexdigest() for x in [a, b]] == ann["gates"]
+                assert attach([b, a]).serialize() == selected.serialize()
+                bad["swapped"] = attach([a, b])
+                bad["missing_borrower"] = attach([b])
+                bad["missing_lender"] = attach([a])
+                bad["oracle_as_gate"] = attach([b, bytes.fromhex(proof["opening"])])
+                # After the wallets have exited, this witness still spends.
+            else:
+                assert "dlc" not in proof
+                other = bytes.fromhex(proof["other"])
+                i = 1 if withheld == "borrower" else 0
+                assert sha256(other).hexdigest() == ann["gates"][i]
+                bad["one_disclosure"] = attach([other])
+                bad["repeated"] = attach([other, other])
+        for name, tx in bad.items():
+            check = self.node.testmempoolaccept([tx.serialize().hex()])[0]
+            assert (
+                not check["allowed"] and "OP_EQUALVERIFY" in check["reject-reason"]
+            ), name
+        self.confirm(selected)
+        assert self.node.gettxout(funding.txid_hex, 0, False) is None
+        sk, recipient = recipients[label]
+        sweep = CTransaction()
+        sweep.vin = [CTxIn(COutPoint(selected.txid_int, 0))]
+        sweep.vout = [CTxOut(PAYOUT - 10_000, self.wallet.get_output_script())]
+        msg = bytes.fromhex(digest(sweep, selected.vout, recipient, "collect"))
+        sig = shrincs.shrincs_sign(msg, b"bitcoin/tapscript", sk, 0, None)
+        sweep.wit.vtxinwit = [CTxInWitness()]
+        sweep.wit.vtxinwit[0].scriptWitness.stack = [
+            sig + bytes([SIGHASH_ALL]),
+            bytes(recipient.leaves["collect"][1]),
+            recipient.control("collect"),
+        ]
+        self.confirm(sweep)
+        assert self.node.gettxout(selected.txid_hex, 0, False) is None
+        self.log.info(
+            "tripwire %s, withholding %s, %d vB, swept",
+            label,
+            withheld,
+            selected.get_vsize(),
+        )
+        return {
+            "label": label,
+            "withheld": withheld,
+            "path": "dlc" if selected is not dhc else "dhc",
+            "vsize": selected.get_vsize(),
+            "weight": selected.get_weight(),
+            "payout_sats": PAYOUT,
+            "funding": funding.txid_hex,
+            "settlement": selected.txid_hex,
+            "wtxid": selected.wtxid_hex,
+            "sweep": sweep.txid_hex,
+            "refused": list(bad),
+        }
 
     def exercise(self, choice, first, signer):
         node, wallet = self.node, self.wallet

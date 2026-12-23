@@ -24,6 +24,8 @@ A unilateral oracle spend reveals the opening. Someone with the public announcem
 
 The [paired DLC and DHC experiment](examples/paired-paths/README.md) settles the same repayment or liquidation with either a secp256k1 Schnorr witness (154 vB) or a SHRINCS witness and oracle opening (438 vB). Compare the [raw regtest transactions](examples/paired-paths/fixtures/plus521.json) to see the same payout and txid with different witnesses. Either path can spend the output, so the classical path still matters for security.
 
+The optional [two-secret tripwire](hdk/TRIPWIRE.md) lets either wallet withhold permission for the DLC spend. The gated DLC path uses 188 vB. With a matching oracle opening, a recipient can still settle the same payout from a saved DHC claim. Once both wallet secrets are disclosed, neither wallet can revoke them. [See the regtest cases](examples/paired-paths/README.md#two-wallet-secrets).
+
 ## See it on-chain
 
 These transactions used test coins on the public SHRINCSnet custom signet. The loan events were simulated.

@@ -76,26 +76,7 @@ impl Offer {
             self.terms.outcomes.keys().cloned().collect()
         };
         labels.sort_unstable();
-        let mut keys = Vec::with_capacity(n + 4);
-        for key in self.keys() {
-            ensure!(!keys.contains(&key), "distinct loan keys required");
-            keys.push(key);
-        }
-        let mut hashes = BTreeSet::from([Digest::from(Sha256::digest([]))]);
-        for (key, a) in self.oracles() {
-            ensure!(!keys.contains(&key), "duplicate oracle or party key");
-            keys.push(key);
-            ensure!(
-                a.commitments.keys().eq(labels.iter()),
-                "oracle labels differ from event"
-            );
-            ensure!(
-                a.commitments.values().all(|h| hashes.insert(*h)),
-                "duplicate or empty opening commitment"
-            );
-            a.verify(key, &self.terms.event_id)?;
-        }
-        Ok(())
+        validate_announcements(&self.terms.event_id, &labels, self.keys(), self.oracles())
     }
 
     pub(super) fn prefix_for(&self, binary: &str) -> Result<&str> {
@@ -135,6 +116,34 @@ impl Offer {
                 .map(|(_, a)| names.iter().map(move |name| a.commitments[name])),
         )
     }
+}
+
+pub(super) fn validate_announcements<'a>(
+    event_id: &Digest,
+    labels: &[String],
+    parties: impl IntoIterator<Item = Key>,
+    oracles: impl IntoIterator<Item = (Key, &'a Announcement)>,
+) -> Result<()> {
+    let mut keys = Vec::new();
+    for key in parties {
+        ensure!(!keys.contains(&key), "distinct loan keys required");
+        keys.push(key);
+    }
+    let mut hashes = BTreeSet::from([Digest::from(Sha256::digest([]))]);
+    for (key, a) in oracles {
+        ensure!(!keys.contains(&key), "duplicate oracle or party key");
+        keys.push(key);
+        ensure!(
+            a.commitments.keys().eq(labels.iter()),
+            "oracle labels differ from event"
+        );
+        ensure!(
+            a.commitments.values().all(|h| hashes.insert(*h)),
+            "duplicate or empty opening commitment"
+        );
+        a.verify(key, event_id)?;
+    }
+    Ok(())
 }
 
 pub(super) fn condition_script(

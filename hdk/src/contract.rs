@@ -44,6 +44,7 @@ pub mod review;
 pub mod spend;
 mod timestamps;
 pub mod tracker;
+pub mod tripwire;
 pub mod upgrade;
 pub mod wallet;
 

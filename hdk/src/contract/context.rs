@@ -1,5 +1,5 @@
 //! Single reconstruction path shared by the signers, verifier and cost estimates.
-use super::{ContractError, Offer};
+use super::{ContractError, Offer, Terms, funding::Funding};
 use crate::{
     oracle::Digest,
     p2mr::{self, Branch, Profile},
@@ -87,6 +87,26 @@ impl Plan {
             p.pair(&o.borrower.joint.0, &o.lender.joint.0),
         ));
         let (script_pubkey, branches) = p2mr::tree(p, scripts)?;
+        Self::from_tree(
+            t,
+            o.funding.as_ref(),
+            o.outcome_lock_time(),
+            o.refund(),
+            script_pubkey,
+            branches,
+        )
+    }
+
+    // Branches for the ordered exits come first. The optional joint branch is last.
+    pub(super) fn from_tree(
+        t: &Terms,
+        inputs: Option<&Funding>,
+        outcome_time: absolute::LockTime,
+        refund: Option<(absolute::LockTime, &[TxOut])>,
+        script_pubkey: ScriptBuf,
+        branches: Vec<Branch>,
+    ) -> Result<Self> {
+        let p = t.profile;
         let mut funding = spend(
             t.source,
             vec![TxOut {
@@ -102,7 +122,7 @@ impl Plan {
                 ..TxIn::default()
             });
         }
-        if let Some(plan) = &o.funding {
+        if let Some(plan) = inputs {
             for coin in plan.inputs.iter().skip(1) {
                 funding.input.push(TxIn {
                     previous_output: coin.outpoint,
@@ -116,9 +136,9 @@ impl Plan {
         let mut exits: Vec<_> = t
             .outcomes
             .values()
-            .map(|outs| spend(coin, outs.clone(), o.outcome_lock_time()))
+            .map(|outs| spend(coin, outs.clone(), outcome_time))
             .collect();
-        if let Some((lock, outputs)) = o.refund() {
+        if let Some((lock, outputs)) = refund {
             exits.push(spend(coin, outputs.to_vec(), lock));
         }
         let messages = exits
